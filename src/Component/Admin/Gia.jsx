@@ -86,7 +86,7 @@ import StaffAttendanceReport from "../Staff/StaffAttendanceReport";
 import AttendanceReport from "../Dashboard/AttendanceReports";
 import AdminDocumentViewer from "../TeacherAssignment/AdminDocumentViewer";
 import AdminTheoryQuestionsViewer from "../TeacherAssignment/AdminTheoryQuestionsViewer";
-import TestResultSheet from "../PupilsPage/TestResultSheet";
+import TestResultSheet from "../PupilsPage/TestResultSheetGia";
 import TestResultSheetAdvance from "../PupilsPage/TestResultSheetAdvance";
 
 
@@ -160,8 +160,8 @@ const NAV_ITEMS = [
       { key: "TeacherAssignment", label: "Teacher Assignment", icon: <MdPerson /> },
       { key: "TeacherAssignmentReport", label: "Teacher Assignment Report ", icon: <MdPerson /> },
       { key: "TeacherClassReport", label: " TeacherClassReport", icon: <MdPerson /> },
-      { key: "PastQuestions", label: "Upload Past Questions ", icon: <MdPerson /> },
-      { key: "SchoolLibraryUpload", label: "SchoolLibrary Upload ", icon: <MdPerson /> },
+      // { key: "PastQuestions", label: "Upload Past Questions ", icon: <MdPerson /> },
+      // { key: "SchoolLibraryUpload", label: "SchoolLibrary Upload ", icon: <MdPerson /> },
 
 
 

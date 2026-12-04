@@ -214,8 +214,8 @@ const NAV_ITEMS = [
     label: "Qr code Attendance-Pupil",
     icon: <MdBarChart />,
     children: [
-      { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
-      { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
+      // { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
+      // { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
       { key: "PupilAttendanceScanner", label: "Primary Scanner", icon: <MdPerson /> },
       { key: "PupilAttendanceScannerClimaxSec", label: "Secondary Scanner", icon: <MdPerson /> },
       { key: "ManualAttendance", label: "Primary Manual", icon: <MdPerson /> },

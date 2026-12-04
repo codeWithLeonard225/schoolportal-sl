@@ -134,18 +134,18 @@ const NAV_ITEMS = [
 
     ],
   },
-  {
-    key: "fees",
-    label: "Fees",
-    icon: <MdEdit />,
-    children: [
-      { key: "fees", label: " PupilsFees", icon: <MdPerson /> },
-      { key: "PreviousFees", label: " PreviousFees", icon: <MdPerson /> },
-      { key: "feesCost", label: " feesUpdate", icon: <MdPerson /> },
-      { key: "AncillaryReceiptForm", label: " Other Chargers Receipt", icon: <MdPerson /> },
+  // {
+  //   key: "fees",
+  //   label: "Fees",
+  //   icon: <MdEdit />,
+  //   children: [
+  //     { key: "fees", label: " PupilsFees", icon: <MdPerson /> },
+  //     { key: "PreviousFees", label: " PreviousFees", icon: <MdPerson /> },
+  //     { key: "feesCost", label: " feesUpdate", icon: <MdPerson /> },
+  //     { key: "AncillaryReceiptForm", label: " Other Chargers Receipt", icon: <MdPerson /> },
 
-    ],
-  },
+  //   ],
+  // },
   {
     key: "Staff",
     label: "staff",
@@ -210,8 +210,8 @@ const NAV_ITEMS = [
     label: "Qr code Attendance-Pupil",
     icon: <MdBarChart />,
     children: [
-      { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
-      { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
+      // { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
+      // { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
       { key: "PupilAttendanceScanner", label: "Attendance Scanner", icon: <MdPerson /> },
       { key: "PupilAttendanceLogs", label: "Pupil Attendance Logs", icon: <MdPerson /> },
     ],
@@ -222,7 +222,7 @@ const NAV_ITEMS = [
     icon: <MdBarChart />,
     children: [
       { key: "TeacherIDCards", label: "Teacher IDCards", icon: <MdPerson /> },
-      { key: "StaffIDCardBackYaweh", label: "Teacher IDCards Back", icon: <MdPerson /> },
+      // { key: "StaffIDCardBackYaweh", label: "Teacher IDCards Back", icon: <MdPerson /> },
       { key: "StaffAttendanceScanner", label: "Staff Attendance Scanner", icon: <MdPerson /> },
       { key: "StaffPayroll", label: "Staff Payrole", icon: <MdPerson /> },
       { key: "StaffAttendanceRecords", label: "Staff Attendance Records", icon: <MdPerson /> },

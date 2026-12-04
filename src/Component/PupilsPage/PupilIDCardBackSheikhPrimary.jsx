@@ -443,7 +443,7 @@ const StaffIDCardBack = () => {
                     lineHeight: "1.1",
                   }}
                 >
-                  {"SHEIKH TAIS ACADEMY PRIMARY"}
+                  {"SHEIKH TAIS ACADEMY NURSERY"}
                 </div>
               </div>
 
@@ -492,7 +492,7 @@ const StaffIDCardBack = () => {
                     lineHeight: "1.2",
                   }}
                 >
-                   {"SHEIKH TAIS ACADEMY PRIMARY"}
+                   {"SHEIKH TAIS ACADEMY NURSERY"}
                 </div>
 
                 <div

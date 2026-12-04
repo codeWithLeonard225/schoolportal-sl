@@ -36,7 +36,7 @@ const PupilIDCard = () => {
     const [selectedClass, setSelectedClass] = useState("All");
     const [selectedAcademicYear, setSelectedAcademicYear] = useState("All");
     const [currentPage, setCurrentPage] = useState(1);
-    
+
     // Track selected pupil IDs for selective printing
     const [selectedPupilIds, setSelectedPupilIds] = useState([]);
 
@@ -80,7 +80,7 @@ const PupilIDCard = () => {
 
     // Toggle all visible pupils on current view
     const isAllVisibleSelected = visiblePupils.length > 0 && visiblePupils.every(p => selectedPupilIds.includes(p.id));
-    
+
     const toggleSelectAllVisible = () => {
         const visibleIds = visiblePupils.map(p => p.id);
         if (isAllVisibleSelected) {
@@ -138,7 +138,7 @@ const PupilIDCard = () => {
             <div className="print:hidden" style={{ width: "100%", maxWidth: "800px", marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "15px" }}>
                 <h2 style={{ fontSize: "24px", fontWeight: "bold", margin: 0, color: "#4a2c11" }}>Pupil & Staff ID Cards</h2>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    
+
                     <button
                         onClick={toggleSelectAllVisible}
                         style={{ padding: "6px 12px", background: "#653818", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", fontWeight: "600" }}
@@ -149,8 +149,8 @@ const PupilIDCard = () => {
 
                     <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
                         <label style={{ fontSize: "14px", fontWeight: "600", color: "#4a2c11" }}>Class:</label>
-                        <select 
-                            value={selectedClass} 
+                        <select
+                            value={selectedClass}
                             onChange={(e) => {
                                 setSelectedClass(e.target.value);
                                 setCurrentPage(1);
@@ -165,8 +165,8 @@ const PupilIDCard = () => {
 
                     <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
                         <label style={{ fontSize: "14px", fontWeight: "600", color: "#4a2c11" }}>Year:</label>
-                        <select 
-                            value={selectedAcademicYear} 
+                        <select
+                            value={selectedAcademicYear}
                             onChange={(e) => {
                                 setSelectedAcademicYear(e.target.value);
                                 setCurrentPage(1);
@@ -179,20 +179,20 @@ const PupilIDCard = () => {
                         </select>
                     </div>
 
-                    <button 
-                        onClick={() => window.print()} 
+                    <button
+                        onClick={() => window.print()}
                         disabled={selectedPupilIds.length === 0}
-                        style={{ 
-                            padding: "8px 16px", 
-                            background: selectedPupilIds.length === 0 ? "#9ca3af" : "#4a2c11", 
-                            color: "#fff", 
-                            border: "none", 
-                            borderRadius: "6px", 
-                            cursor: selectedPupilIds.length === 0 ? "not-allowed" : "pointer", 
-                            display: "flex", 
-                            alignItems: "center", 
-                            gap: "6px", 
-                            fontWeight: "600" 
+                        style={{
+                            padding: "8px 16px",
+                            background: selectedPupilIds.length === 0 ? "#9ca3af" : "#4a2c11",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: "6px",
+                            cursor: selectedPupilIds.length === 0 ? "not-allowed" : "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            fontWeight: "600"
                         }}
                     >
                         <FaPrint /> Print Selected ({selectedPupilIds.length})
@@ -224,12 +224,12 @@ const PupilIDCard = () => {
             )}
 
             {/* ID Cards Grid */}
-            <div 
-                className="grid" 
-                style={{ 
-                    display: "grid", 
-                    gridTemplateColumns: `repeat(${CARDS_PER_ROW}, ${CARD_WIDTH})`, 
-                    gap: GAP_BETWEEN_CARDS, 
+            <div
+                className="grid"
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${CARDS_PER_ROW}, ${CARD_WIDTH})`,
+                    gap: GAP_BETWEEN_CARDS,
                     justifyContent: "center",
                     width: "100%",
                     maxWidth: "800px"
@@ -238,9 +238,15 @@ const PupilIDCard = () => {
                 {visiblePupils.length > 0 ? (
                     visiblePupils.map((pupil) => {
                         const isSelected = selectedPupilIds.includes(pupil.id);
+                        const topBottomBg = isSelected ? "#ffffff" : "#f9fafb";
+                        const bodyBg = isSelected ? "#d7b899" : "#cbb094";
+                        const headingColor = "#4a2c11";
+                        const subtextColor = "#653818";
+                        const bodyTextColor = "#2d1a0a";
+
                         return (
-                            <div 
-                                key={pupil.id} 
+                            <div
+                                key={pupil.id}
                                 className={isSelected ? "printable-card" : "unselected-card"}
                                 style={{
                                     width: CARD_WIDTH,
@@ -252,7 +258,7 @@ const PupilIDCard = () => {
                                     display: "flex",
                                     flexDirection: "column",
                                     justifyContent: "space-between",
-                                    background: isSelected ? "#ffffff" : "#f9fafb",
+                                    background: bodyBg,
                                     boxShadow: isSelected ? "0 2px 6px rgba(0,0,0,0.12)" : "none",
                                     pageBreakInside: "avoid",
                                     position: "relative",
@@ -260,7 +266,7 @@ const PupilIDCard = () => {
                                 }}
                             >
                                 {/* Checkbox Selector (Hidden on print) */}
-                                <div 
+                                <div
                                     className="print:hidden"
                                     onClick={() => toggleSelectPupil(pupil.id)}
                                     style={{
@@ -277,7 +283,7 @@ const PupilIDCard = () => {
                                         boxShadow: "0 1px 3px rgba(0,0,0,0.2)"
                                     }}
                                 >
-                                    <input 
+                                    <input
                                         type="checkbox"
                                         checked={isSelected}
                                         onChange={() => {}} // Handled by parent div click
@@ -285,67 +291,86 @@ const PupilIDCard = () => {
                                     />
                                 </div>
 
-                                {/* Header */}
-                                <div style={{ 
-                                    background: "linear-gradient(135deg, #4a2c11 0%, #653818 100%)",
-                                    padding: "4px 8px", 
-                                    display: "flex", 
-                                    alignItems: "center", 
+                                {/* Header (Top) */}
+                                <div style={{
+                                    background: topBottomBg,
+                                    padding: "4px 8px",
+                                    display: "flex",
+                                    alignItems: "center",
                                     gap: "6px",
-                                    minHeight: "36px"
+                                    minHeight: "36px",
+                                    borderBottom: "1px solid #b59270"
                                 }}>
                                     {schoolLogoUrl && (
-                                        <img 
-                                            src={schoolLogoUrl} 
-                                            alt="School Logo" 
-                                            style={{ width: "26px", height: "26px", objectFit: "contain", borderRadius: "3px", background: "#fff", padding: "1px", flexShrink: 0 }} 
+                                        <img
+                                            src={schoolLogoUrl}
+                                            alt="School Logo"
+                                            style={{ width: "26px", height: "26px", objectFit: "contain", borderRadius: "3px", background: "#fff", padding: "1px", flexShrink: 0 }}
                                         />
                                     )}
                                     <div style={{ flex: 1, overflow: "hidden", lineHeight: "1.1" }}>
-                                        <div style={{ 
-                                            fontWeight: "bold", 
-                                            fontSize: "10.5px", 
-                                            color: "#ffffff", 
-                                            textTransform: "uppercase", 
+                                        <div style={{
+                                            fontWeight: "bold",
+                                            fontSize: "10.5px",
+                                            color: headingColor,
+                                            textTransform: "uppercase",
                                             wordBreak: "break-word",
                                             display: "-webkit-box",
                                             WebkitLineClamp: 2,
                                             WebkitBoxOrient: "vertical",
                                             overflow: "hidden"
                                         }}>
-                                            {schoolName || "SHEIKH TAIS ACADEMY PRIMARY SCHOOL"}
+                                            {"SHEIKH TAIS ACADEMY Senior Secondary"}
                                         </div>
                                         {schoolMotto && (
-                                            <div style={{ fontSize: "10.5px", color: "#f3e5ab", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                            <div style={{ fontSize: "10.5px", color: subtextColor, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                                                 {schoolMotto}
                                             </div>
                                         )}
                                     </div>
                                 </div>
 
-                                {/* Card Body */}
-                                <div style={{ display: "flex", gap: "8px", alignItems: "center", padding: "0 8px", margin: "2px 0" }}>
-                                    <img 
-                                        src={pupil.userPhotoUrl || "https://via.placeholder.com/80"} 
-                                        alt={pupil.studentName} 
+                                {/* Card Body (Richer Light Brown) */}
+                                <div style={{
+                                    flex: 1,
+                                    background: bodyBg,
+                                    display: "flex",
+                                    gap: "8px",
+                                    alignItems: "center",
+                                    padding: "0 8px",
+                                    color: bodyTextColor
+                                }}>
+                                    <img
+                                        src={pupil.userPhotoUrl || "https://via.placeholder.com/80"}
+                                        alt={pupil.studentName}
                                         style={{ width: "100px", height: "100px", borderRadius: "5px", objectFit: "cover", border: "1.5px solid #4a2c11", flexShrink: 0 }}
                                     />
-                                    <div style={{ fontSize: "10px", lineHeight: "1.3", flex: 1, overflow: "hidden", color: "#2d1a0a" }}>
-                                        <div style={{ fontWeight: "bold", fontSize: "15px", color: "#4a2c11", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                            {pupil.studentName}
-                                        </div>
-                                        <div style={{ fontSize: "15px" }}><strong>ID:</strong> {pupil.registrationFormNo}</div>
-                                        <div style={{ fontSize: "15px" }}><strong>Level:</strong> {formatClassName(pupil.class)}</div>
+                                    <div style={{ fontSize: "10px", lineHeight: "1.3", flex: 1, overflow: "hidden", color: bodyTextColor }}>
+                                      <div
+    style={{
+        fontWeight: "bold",
+        fontSize: "15px",
+        color: "#800000",
+        whiteSpace: "normal",
+        overflow: "visible",
+        textOverflow: "unset",
+        overflowWrap: "break-word"
+    }}
+>
+    {pupil.studentName}
+</div>
+                                        <div style={{ fontSize: "15px", color: bodyTextColor }}><strong style={{ color: headingColor }}>ID:</strong> {pupil.registrationFormNo}</div>
+                                        <div style={{ fontSize: "15px", color: bodyTextColor }}><strong style={{ color: headingColor }}>Level:</strong> {formatClassName(pupil.class)}</div>
                                     </div>
                                 </div>
 
                                 {/* Floating QR Code */}
-                                <div style={{ 
+                                <div style={{
                                     position: "absolute",
                                     bottom: "30px",
                                     right: "35px",
-                                    background: "#fff", 
-                                    padding: "2px", 
+                                    background: "#fff",
+                                    padding: "2px",
                                     borderRadius: "4px",
                                     display: "flex",
                                     alignItems: "center",
@@ -354,24 +379,25 @@ const PupilIDCard = () => {
                                     border: "1px solid #4a2c11",
                                     zIndex: 2
                                 }}>
-                                    <QRCodeSVG 
-                                        value={pupil.studentID} 
+                                    <QRCodeSVG
+                                        value={pupil.studentID}
                                         size={42}
                                         level="M"
                                         includeMargin={false}
                                     />
                                 </div>
 
-                                {/* Card Footer */}
-                                <div style={{ 
-                                    display: "flex", 
-                                    alignItems: "center", 
-                                    background: "linear-gradient(135deg, #4a2c11 0%, #653818 100%)",
+                                {/* Card Footer (Bottom) */}
+                                <div style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    background: topBottomBg,
                                     padding: "4px 8px",
                                     minHeight: "36px",
-                                    paddingRight: "60px"
+                                    paddingRight: "60px",
+                                    borderTop: "1px solid #b59270"
                                 }}>
-                                    <div style={{ fontSize: "10px", color: "#ffffff", lineHeight: "1.1", overflow: "hidden" }}>
+                                    <div style={{ fontSize: "10px", color: bodyTextColor, lineHeight: "1.1", overflow: "hidden" }}>
                                         {schoolAddress && <div style={{ fontStyle: "italic", fontWeight: "500", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>"{schoolAddress}"</div>}
                                         {schoolContact && <div style={{ whiteSpace: "nowrap", overflow: "hidden", fontWeight: "500", textOverflow: "ellipsis" }}>Tel: {schoolContact}</div>}
                                         {!schoolAddress && !schoolContact && <div>Official School Pass</div>}

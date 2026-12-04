@@ -192,18 +192,18 @@ const NAV_ITEMS = [
 
     ],
   },
-  {
-    key: "NationalResults",
-    label: "National Results",
-    icon: <MdBarChart />,
-    children: [
-      { key: "beceResult", label: "Bece Result Entering", icon: <MdPerson /> },
-      { key: "beceReport", label: "Bece Result Report", icon: <MdPerson /> },
-      { key: "WASCEForm", label: "Wasce Entering", icon: <MdPerson /> },
+  // {
+  //   key: "NationalResults",
+  //   label: "National Results",
+  //   icon: <MdBarChart />,
+  //   children: [
+  //     { key: "beceResult", label: "Bece Result Entering", icon: <MdPerson /> },
+  //     { key: "beceReport", label: "Bece Result Report", icon: <MdPerson /> },
+  //     { key: "WASCEForm", label: "Wasce Entering", icon: <MdPerson /> },
 
 
-    ],
-  },
+  //   ],
+  // },
   // {
   //   key: "editPhotos",
   //   label: "Edit id card photos",

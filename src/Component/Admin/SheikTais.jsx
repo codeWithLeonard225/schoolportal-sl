@@ -74,7 +74,9 @@ import StaffIDCardBackYaweh from "../Staff/StaffIDCardBackYaweh";
 import StaffAttendanceScanner from "../Staff/StaffAttendanceScannerHaffizeenSecondary";
 import StaffAttendanceRecords from "../Staff/StaffAttendanceRecords";
 import StaffPayroll from "../Staff/StaffPayroll";
-import PupilIDCardScan from "../PupilsPage/PupilIDCardScanShaikTaisPrimary";
+import PupilIDCardScan from "../PupilsPage/PupilIDCardScanShaikTaisNursery";
+import PupilIDCardScanShaikTaisPrimary from "../PupilsPage/PupilIDCardScanShaikTaisPrimary";
+import PupilIDCardScanShaikTaisJuniorSec from "../PupilsPage/PupilIDCardScanShaikTaisJuniorSec";
 import PupilIDCardScanSenior from "../PupilsPage/PupilIDCardScanShaikTaisSenior";
 import PupilIDCardBack from "../PupilsPage/PupilIDCardBackSheikhPrimary";
 import PupilAttendanceScanner from "../PupilsPage/PupilAttendanceScannerHaffizeenSenior";
@@ -192,18 +194,18 @@ const NAV_ITEMS = [
 
     ],
   },
-  {
-    key: "NationalResults",
-    label: "National Results",
-    icon: <MdBarChart />,
-    children: [
-      { key: "beceResult", label: "Bece Result Entering", icon: <MdPerson /> },
-      { key: "beceReport", label: "Bece Result Report", icon: <MdPerson /> },
-      { key: "WASCEForm", label: "Wasce Entering", icon: <MdPerson /> },
+  // {
+  //   key: "NationalResults",
+  //   label: "National Results",
+  //   icon: <MdBarChart />,
+  //   children: [
+  //     { key: "beceResult", label: "Bece Result Entering", icon: <MdPerson /> },
+  //     { key: "beceReport", label: "Bece Result Report", icon: <MdPerson /> },
+  //     { key: "WASCEForm", label: "Wasce Entering", icon: <MdPerson /> },
 
 
-    ],
-  },
+  //   ],
+  // },
   {
     key: "editPhotos",
     label: "Edit id card photos",
@@ -220,9 +222,11 @@ const NAV_ITEMS = [
     label: "Qr code Attendance-Pupil",
     icon: <MdBarChart />,
     children: [
-      { key: "PupilIDCardScan", label: "Pupil Card Junior", icon: <MdPerson /> },
+      { key: "PupilIDCardScan", label: "Pupil Card Nursery", icon: <MdPerson /> },
+      { key: "PupilIDCardScanShaikTaisPrimary", label: "Pupil Card Primary", icon: <MdPerson /> },
+      { key: "PupilIDCardScanShaikTaisJuniorSec", label: "Junior Sec", icon: <MdPerson /> },
       { key: "PupilIDCardScanSenior", label: "Pupil Card Senior", icon: <MdPerson /> },
-      // { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
+      { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
       { key: "PupilAttendanceScanner", label: "Attendance Scanner", icon: <MdPerson /> },
       { key: "PupilAttendanceLogs", label: "Pupil Attendance Logs", icon: <MdPerson /> },
     ],
@@ -407,6 +411,8 @@ function AdminPanel() {
       case "TestResultSheetAdvance": return <TestResultSheetAdvance />;
          case "AdminDocumentViewer": return <AdminDocumentViewer />;
       case "AdminTheoryQuestionsViewer": return <AdminTheoryQuestionsViewer />;
+      case "PupilIDCardScanShaikTaisPrimary": return <PupilIDCardScanShaikTaisPrimary />;
+      case "PupilIDCardScanShaikTaisJuniorSec": return <PupilIDCardScanShaikTaisJuniorSec />;
 
 
 
