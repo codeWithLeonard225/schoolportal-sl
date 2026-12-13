@@ -391,7 +391,7 @@ const PupilIDCardBack = () => {
             }}
           >
             <img
-              src="/images/yawehPupils.png"
+              src="/images/climaxPrint.png"
               alt="ID Card Background"
               style={{
                 position: "absolute",

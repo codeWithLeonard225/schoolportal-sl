@@ -1,10 +1,19 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "../../../firebase";
 import { useAuth } from "../Security/AuthContext";
-import { FaArrowLeft, FaArrowRight, FaPrint, FaCheckSquare, FaSquare } from "react-icons/fa";
+import {
+    FaArrowLeft,
+    FaArrowRight,
+    FaPrint,
+    FaCheckSquare,
+    FaSquare,
+    FaEye,
+    FaDownload,
+    FaTimes
+} from "react-icons/fa";
 
 // ---- CARD DIMENSIONS ----
 const CARD_WIDTH = "3.55in";
@@ -14,13 +23,112 @@ const CARDS_PER_ROW = 2;
 const ROWS_PER_PAGE = 4;
 const CARDS_PER_BROWSER_PAGE = CARDS_PER_ROW * ROWS_PER_PAGE;
 
+// ---- HELPER FUNCTIONS ----
 const formatClassName = (className) => {
     if (!className) return "";
     return className.trim().slice(0, 3);
 };
 
+const loadImage = (url) => {
+    return new Promise((resolve) => {
+        if (!url) {
+            resolve(null);
+            return;
+        }
+
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+    });
+};
+
+const loadSvgAsImage = (svgElement, size = 300) => {
+    return new Promise((resolve) => {
+        if (!svgElement) {
+            resolve(null);
+            return;
+        }
+
+        const serializer = new XMLSerializer();
+        const svgString = serializer.serializeToString(svgElement);
+        const svgBlob = new Blob([svgString], {
+            type: "image/svg+xml;charset=utf-8"
+        });
+        const url = URL.createObjectURL(svgBlob);
+
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            resolve(img);
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve(null);
+        };
+        img.width = size;
+        img.height = size;
+        img.src = url;
+    });
+};
+
+const drawRoundedRect = (ctx, x, y, width, height, radius) => {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + width - radius, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+    ctx.lineTo(x + width, y + height - radius);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    ctx.lineTo(x + radius, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+};
+
+const drawCoverImage = (ctx, img, x, y, w, h) => {
+    const imgRatio = img.naturalWidth / img.naturalHeight;
+    const boxRatio = w / h;
+    let sx = 0,
+        sy = 0,
+        sw = img.naturalWidth,
+        sh = img.naturalHeight;
+
+    if (imgRatio > boxRatio) {
+        sw = img.naturalHeight * boxRatio;
+        sx = (img.naturalWidth - sw) / 2;
+    } else {
+        sh = img.naturalWidth / boxRatio;
+        sy = (img.naturalHeight - sh) / 2;
+    }
+
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+};
+
+const wrapTextLines = (ctx, text, maxWidth) => {
+    const words = (text || "").split(/\s+/);
+    const lines = [];
+    let currentLine = "";
+
+    words.forEach((word) => {
+        const testLine = currentLine ? `${currentLine} ${word}` : word;
+        if (ctx.measureText(testLine).width <= maxWidth) {
+            currentLine = testLine;
+        } else {
+            if (currentLine) lines.push(currentLine);
+            currentLine = word;
+        }
+    });
+
+    if (currentLine) lines.push(currentLine);
+    return lines;
+};
+
 const PupilIDCard = () => {
     const location = useLocation();
+    const modalPreviewRef = useRef(null);
+
     const {
         schoolId,
         schoolName,
@@ -36,9 +144,9 @@ const PupilIDCard = () => {
     const [selectedClass, setSelectedClass] = useState("All");
     const [selectedAcademicYear, setSelectedAcademicYear] = useState("All");
     const [currentPage, setCurrentPage] = useState(1);
-
-    // Track selected pupil IDs for selective printing
     const [selectedPupilIds, setSelectedPupilIds] = useState([]);
+    const [viewingPupil, setViewingPupil] = useState(null);
+    const [isDownloading, setIsDownloading] = useState(false);
 
     useEffect(() => {
         if (!currentSchoolId) return;
@@ -49,7 +157,6 @@ const PupilIDCard = () => {
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             setPupils(data);
-            // Default selection: select all loaded pupils
             setSelectedPupilIds(data.map(p => p.id));
         });
         return () => unsubscribe();
@@ -71,14 +178,12 @@ const PupilIDCard = () => {
     const handleNext = () => currentPage < totalPages && setCurrentPage(currentPage + 1);
     const handlePrevious = () => currentPage > 1 && setCurrentPage(currentPage - 1);
 
-    // Toggle individual selection
     const toggleSelectPupil = (id) => {
         setSelectedPupilIds((prev) =>
             prev.includes(id) ? prev.filter((pId) => pId !== id) : [...prev, id]
         );
     };
 
-    // Toggle all visible pupils on current view
     const isAllVisibleSelected = visiblePupils.length > 0 && visiblePupils.every(p => selectedPupilIds.includes(p.id));
 
     const toggleSelectAllVisible = () => {
@@ -87,6 +192,255 @@ const PupilIDCard = () => {
             setSelectedPupilIds(prev => prev.filter(id => !visibleIds.includes(id)));
         } else {
             setSelectedPupilIds(prev => [...new Set([...prev, ...visibleIds])]);
+        }
+    };
+
+    // ---- DIRECT SINGLE HIGH-RES JPG DOWNLOAD (600 DPI FOR EPSON L8050) ----
+    const handleDownloadSingle = async (pupil) => {
+        if (!pupil || isDownloading) return;
+
+        try {
+            setIsDownloading(true);
+
+            const isSelected = selectedPupilIds.includes(pupil.id);
+            const topBottomBg = "#ffffff";
+            const bodyBg = isSelected ? "#fdfbf7" : "#E8D5BD";
+            const headingColor = "#4a2c11";
+            const subtextColor = "#653818";
+            const bodyTextColor = "#2d1a0a";
+            const dividerColor = "#d6c3ad";
+
+            // 3.55in x 2.25in at 600 DPI => 2130 x 1350 px
+            const DPI = 600;
+            const scale = DPI / 96; // Relative to 96px/in CSS screen units
+            const width = Math.round(3.55 * DPI);
+            const height = Math.round(2.25 * DPI);
+
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+
+            // Solid base (JPEG does not support transparency)
+            ctx.fillStyle = bodyBg;
+            ctx.fillRect(0, 0, width, height);
+
+            // Clip to rounded card boundary
+            ctx.save();
+            drawRoundedRect(ctx, 0, 0, width, height, 8 * scale);
+            ctx.clip();
+
+            // Card body background (light brown)
+            ctx.fillStyle = bodyBg;
+            ctx.fillRect(0, 0, width, height);
+
+            // Header bar (white)
+            const headerH = 38 * scale;
+            ctx.fillStyle = topBottomBg;
+            ctx.fillRect(0, 0, width, headerH);
+
+            ctx.strokeStyle = dividerColor;
+            ctx.lineWidth = 1 * scale;
+            ctx.beginPath();
+            ctx.moveTo(0, headerH);
+            ctx.lineTo(width, headerH);
+            ctx.stroke();
+
+            // Footer bar (white)
+            const footerH = 38 * scale;
+            const footerY = height - footerH;
+            ctx.fillStyle = topBottomBg;
+            ctx.fillRect(0, footerY, width, footerH);
+
+            ctx.strokeStyle = dividerColor;
+            ctx.lineWidth = 1 * scale;
+            ctx.beginPath();
+            ctx.moveTo(0, footerY);
+            ctx.lineTo(width, footerY);
+            ctx.stroke();
+
+            // Load logo, pupil photo, and QR code SVG
+            const qrSvgEl = modalPreviewRef.current?.querySelector("svg");
+            const [logoImg, photoImg, qrImg] = await Promise.all([
+                loadImage(schoolLogoUrl),
+                loadImage(pupil.userPhotoUrl),
+                loadSvgAsImage(qrSvgEl, Math.round(42 * scale))
+            ]);
+
+            // Header Logo
+            let textStartX = 8 * scale;
+            if (logoImg) {
+                const logoBoxX = 8 * scale;
+                const logoBoxY = 6 * scale;
+                const logoBoxSize = 26 * scale;
+
+                ctx.fillStyle = "#ffffff";
+                drawRoundedRect(ctx, logoBoxX, logoBoxY, logoBoxSize, logoBoxSize, 3 * scale);
+                ctx.fill();
+
+                ctx.drawImage(
+                    logoImg,
+                    logoBoxX + 1.5 * scale,
+                    logoBoxY + 1.5 * scale,
+                    logoBoxSize - 3 * scale,
+                    logoBoxSize - 3 * scale
+                );
+
+                textStartX = logoBoxX + logoBoxSize + 6 * scale;
+            }
+
+            // School Name & Motto
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = headingColor;
+            ctx.font = `bold ${Math.round(10.5 * scale)}px Arial, sans-serif`;
+            const titleText = ("SHEIKH TAIS ACADEMY Senior Secondary").toUpperCase();
+            ctx.fillText(
+                titleText,
+                textStartX,
+                schoolMotto ? 13 * scale : headerH / 2,
+                width - textStartX - 8 * scale
+            );
+
+            if (schoolMotto) {
+                ctx.fillStyle = subtextColor;
+                ctx.font = `normal ${Math.round(9.5 * scale)}px Arial, sans-serif`;
+                ctx.fillText(
+                    schoolMotto,
+                    textStartX,
+                    27 * scale,
+                    width - textStartX - 8 * scale
+                );
+            }
+
+            // Pupil Photo (100px x 100px scaled)
+            const photoX = 8 * scale;
+            const photoSize = 100 * scale;
+            const photoY = headerH + (footerY - headerH - photoSize) / 2;
+
+            ctx.save();
+            drawRoundedRect(ctx, photoX, photoY, photoSize, photoSize, 5 * scale);
+            ctx.clip();
+
+            if (photoImg) {
+                drawCoverImage(ctx, photoImg, photoX, photoY, photoSize, photoSize);
+            } else {
+                ctx.fillStyle = "#e5e7eb";
+                ctx.fillRect(photoX, photoY, photoSize, photoSize);
+            }
+            ctx.restore();
+
+            ctx.strokeStyle = headingColor;
+            ctx.lineWidth = 1.5 * scale;
+            drawRoundedRect(ctx, photoX, photoY, photoSize, photoSize, 5 * scale);
+            ctx.stroke();
+
+            // Pupil Details
+            const infoX = photoX + photoSize + 10 * scale;
+            const infoMaxW = width - infoX - 8 * scale;
+
+            ctx.textBaseline = "top";
+            ctx.fillStyle = "#800000";
+            ctx.font = `bold ${Math.round(14.5 * scale)}px Arial, sans-serif`;
+
+            const nameLines = wrapTextLines(ctx, pupil.studentName || "", infoMaxW);
+            const totalTextHeight = 65 * scale;
+            let currentY = photoY + (photoSize - totalTextHeight) / 2;
+            const nameLineHeight = 17.5 * scale;
+
+            nameLines.slice(0, 2).forEach((line) => {
+                ctx.fillText(line, infoX, currentY, infoMaxW);
+                currentY += nameLineHeight;
+            });
+
+            currentY += 4 * scale;
+
+            // ID Row
+            ctx.font = `bold ${Math.round(13.5 * scale)}px Arial, sans-serif`;
+            ctx.fillStyle = headingColor;
+            ctx.fillText("ID: ", infoX, currentY);
+            const idLabelW = ctx.measureText("ID: ").width;
+            ctx.fillStyle = bodyTextColor;
+            ctx.font = `normal ${Math.round(13.5 * scale)}px Arial, sans-serif`;
+            ctx.fillText(pupil.registrationFormNo || "", infoX + idLabelW, currentY, infoMaxW - idLabelW);
+
+            currentY += 18 * scale;
+
+            // Level Row
+            ctx.font = `bold ${Math.round(13.5 * scale)}px Arial, sans-serif`;
+            ctx.fillStyle = headingColor;
+            ctx.fillText("Level: ", infoX, currentY);
+            const lvlLabelW = ctx.measureText("Level: ").width;
+            ctx.fillStyle = bodyTextColor;
+            ctx.font = `normal ${Math.round(13.5 * scale)}px Arial, sans-serif`;
+            ctx.fillText(formatClassName(pupil.class), infoX + lvlLabelW, currentY, infoMaxW - lvlLabelW);
+
+            // Floating QR Code
+            if (qrImg) {
+                const qrSize = 42 * scale;
+                const qrPad = 2.5 * scale;
+                const qrBoxSize = qrSize + qrPad * 2;
+                const qrX = width - 35 * scale - qrBoxSize;
+                const qrY = height - 30 * scale - qrBoxSize;
+
+                ctx.fillStyle = "#ffffff";
+                drawRoundedRect(ctx, qrX, qrY, qrBoxSize, qrBoxSize, 4 * scale);
+                ctx.fill();
+
+                ctx.strokeStyle = headingColor;
+                ctx.lineWidth = 1 * scale;
+                ctx.stroke();
+
+                ctx.drawImage(qrImg, qrX + qrPad, qrY + qrPad, qrSize, qrSize);
+            }
+
+            // Footer Text
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = bodyTextColor;
+            const footerMaxW = width - 68 * scale;
+
+            if (schoolAddress || schoolContact) {
+                if (schoolAddress) {
+                    ctx.font = `italic 500 ${Math.round(9.5 * scale)}px Arial, sans-serif`;
+                    ctx.fillText(`"${schoolAddress}"`, 8 * scale, footerY + 12 * scale, footerMaxW);
+                }
+                if (schoolContact) {
+                    ctx.font = `500 ${Math.round(9.5 * scale)}px Arial, sans-serif`;
+                    ctx.fillText(`Tel: ${schoolContact}`, 8 * scale, footerY + 25 * scale, footerMaxW);
+                }
+            } else {
+                ctx.font = `500 ${Math.round(10 * scale)}px Arial, sans-serif`;
+                ctx.fillText("Official School Pass", 8 * scale, footerY + footerH / 2);
+            }
+
+            ctx.restore();
+
+            // Outer border
+            ctx.strokeStyle = headingColor;
+            ctx.lineWidth = 2 * scale;
+            drawRoundedRect(ctx, scale, scale, width - 2 * scale, height - 2 * scale, 8 * scale);
+            ctx.stroke();
+
+            // Trigger JPG download
+            const jpgDataUrl = canvas.toDataURL("image/jpeg", 1.0);
+            const link = document.createElement("a");
+            const safeName = (
+                pupil.studentName ||
+                pupil.registrationFormNo ||
+                "pupil_id_card"
+            )
+                .trim()
+                .replace(/[^a-z0-9_-]+/gi, "_");
+
+            link.download = `${safeName}_SSS_ID_Card.jpg`;
+            link.href = jpgDataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        } catch (err) {
+            console.error("Failed to download ID card JPG:", err);
+        } finally {
+            setIsDownloading(false);
         }
     };
 
@@ -238,8 +592,8 @@ const PupilIDCard = () => {
                 {visiblePupils.length > 0 ? (
                     visiblePupils.map((pupil) => {
                         const isSelected = selectedPupilIds.includes(pupil.id);
-                        const topBottomBg = isSelected ? "#ffffff" : "#f9fafb";
-                        const bodyBg = isSelected ? "#d7b899" : "#cbb094";
+                        const bodyBg = isSelected ? "#fdfbf7" : "#E8D5BD";
+                        const topBottomBg = "#ffffff";
                         const headingColor = "#4a2c11";
                         const subtextColor = "#653818";
                         const bodyTextColor = "#2d1a0a";
@@ -291,7 +645,7 @@ const PupilIDCard = () => {
                                     />
                                 </div>
 
-                                {/* Header (Top) */}
+                                {/* Header (White) */}
                                 <div style={{
                                     background: topBottomBg,
                                     padding: "4px 8px",
@@ -299,7 +653,7 @@ const PupilIDCard = () => {
                                     alignItems: "center",
                                     gap: "6px",
                                     minHeight: "36px",
-                                    borderBottom: "1px solid #b59270"
+                                    borderBottom: "1px solid #d6c3ad"
                                 }}>
                                     {schoolLogoUrl && (
                                         <img
@@ -330,7 +684,7 @@ const PupilIDCard = () => {
                                     </div>
                                 </div>
 
-                                {/* Card Body (Richer Light Brown) */}
+                                {/* Card Body (Light Brown) */}
                                 <div style={{
                                     flex: 1,
                                     background: bodyBg,
@@ -346,19 +700,19 @@ const PupilIDCard = () => {
                                         style={{ width: "100px", height: "100px", borderRadius: "5px", objectFit: "cover", border: "1.5px solid #4a2c11", flexShrink: 0 }}
                                     />
                                     <div style={{ fontSize: "10px", lineHeight: "1.3", flex: 1, overflow: "hidden", color: bodyTextColor }}>
-                                      <div
-    style={{
-        fontWeight: "bold",
-        fontSize: "15px",
-        color: "#800000",
-        whiteSpace: "normal",
-        overflow: "visible",
-        textOverflow: "unset",
-        overflowWrap: "break-word"
-    }}
->
-    {pupil.studentName}
-</div>
+                                        <div
+                                            style={{
+                                                fontWeight: "bold",
+                                                fontSize: "15px",
+                                                color: "#800000",
+                                                whiteSpace: "normal",
+                                                overflow: "visible",
+                                                textOverflow: "unset",
+                                                overflowWrap: "break-word"
+                                            }}
+                                        >
+                                            {pupil.studentName}
+                                        </div>
                                         <div style={{ fontSize: "15px", color: bodyTextColor }}><strong style={{ color: headingColor }}>ID:</strong> {pupil.registrationFormNo}</div>
                                         <div style={{ fontSize: "15px", color: bodyTextColor }}><strong style={{ color: headingColor }}>Level:</strong> {formatClassName(pupil.class)}</div>
                                     </div>
@@ -380,14 +734,14 @@ const PupilIDCard = () => {
                                     zIndex: 2
                                 }}>
                                     <QRCodeSVG
-                                        value={pupil.studentID}
+                                        value={pupil.studentID || ""}
                                         size={42}
                                         level="M"
                                         includeMargin={false}
                                     />
                                 </div>
 
-                                {/* Card Footer (Bottom) */}
+                                {/* Card Footer (White) */}
                                 <div style={{
                                     display: "flex",
                                     alignItems: "center",
@@ -395,13 +749,66 @@ const PupilIDCard = () => {
                                     padding: "4px 8px",
                                     minHeight: "36px",
                                     paddingRight: "60px",
-                                    borderTop: "1px solid #b59270"
+                                    borderTop: "1px solid #d6c3ad"
                                 }}>
                                     <div style={{ fontSize: "10px", color: bodyTextColor, lineHeight: "1.1", overflow: "hidden" }}>
                                         {schoolAddress && <div style={{ fontStyle: "italic", fontWeight: "500", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>"{schoolAddress}"</div>}
                                         {schoolContact && <div style={{ whiteSpace: "nowrap", overflow: "hidden", fontWeight: "500", textOverflow: "ellipsis" }}>Tel: {schoolContact}</div>}
                                         {!schoolAddress && !schoolContact && <div>Official School Pass</div>}
                                     </div>
+                                </div>
+
+                                {/* View & Direct JPG Download Buttons */}
+                                <div
+                                    className="print:hidden"
+                                    style={{
+                                        position: "absolute",
+                                        bottom: "5px",
+                                        right: "5px",
+                                        zIndex: 5,
+                                        display: "flex",
+                                        gap: "4px"
+                                    }}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewingPupil(pupil)}
+                                        style={{
+                                            background: "#ffffff",
+                                            color: "#4a2c11",
+                                            border: "1px solid #4a2c11",
+                                            borderRadius: "4px",
+                                            padding: "2px 5px",
+                                            fontSize: "9.5px",
+                                            fontWeight: "bold",
+                                            cursor: "pointer",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: "3px"
+                                        }}
+                                    >
+                                        <FaEye /> View
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={isDownloading}
+                                        onClick={() => handleDownloadSingle(pupil)}
+                                        style={{
+                                            background: "#f3e5ab",
+                                            color: "#4a2c11",
+                                            border: "1px solid #4a2c11",
+                                            borderRadius: "4px",
+                                            padding: "2px 5px",
+                                            fontSize: "9.5px",
+                                            fontWeight: "bold",
+                                            cursor: isDownloading ? "not-allowed" : "pointer",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: "3px"
+                                        }}
+                                    >
+                                        <FaDownload /> JPG
+                                    </button>
                                 </div>
                             </div>
                         );
@@ -412,6 +819,215 @@ const PupilIDCard = () => {
                     </div>
                 )}
             </div>
+
+            {/* SINGLE PUPIL PREVIEW MODAL */}
+            {viewingPupil && (
+                <div
+                    className="print:hidden"
+                    onClick={() => setViewingPupil(null)}
+                    style={{
+                        position: "fixed",
+                        inset: 0,
+                        background: "rgba(0,0,0,0.7)",
+                        zIndex: 9999,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: "15px"
+                    }}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            background: "#fff",
+                            padding: "20px",
+                            borderRadius: "10px",
+                            width: "100%",
+                            maxWidth: "500px",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            gap: "15px"
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: "100%",
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center"
+                            }}
+                        >
+                            <h3 style={{ margin: 0, color: "#4a2c11", fontSize: "18px" }}>
+                                Pupil ID Card Preview
+                            </h3>
+                            <button
+                                onClick={() => setViewingPupil(null)}
+                                style={{
+                                    background: "none",
+                                    border: "none",
+                                    fontSize: "20px",
+                                    cursor: "pointer",
+                                    color: "#6b7280"
+                                }}
+                            >
+                                <FaTimes />
+                            </button>
+                        </div>
+
+                        <div
+                            ref={modalPreviewRef}
+                            style={{
+                                width: CARD_WIDTH,
+                                height: CARD_HEIGHT,
+                                border: "2px solid #4a2c11",
+                                borderRadius: "8px",
+                                overflow: "hidden",
+                                boxSizing: "border-box",
+                                display: "flex",
+                                flexDirection: "column",
+                                justifyContent: "space-between",
+                                background: "#fdfbf7",
+                                position: "relative"
+                            }}
+                        >
+                            <div style={{
+                                background: "#ffffff",
+                                padding: "4px 8px",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                minHeight: "36px",
+                                borderBottom: "1px solid #d6c3ad"
+                            }}>
+                                {schoolLogoUrl && (
+                                    <img
+                                        src={schoolLogoUrl}
+                                        alt="School Logo"
+                                        style={{ width: "26px", height: "26px", objectFit: "contain", borderRadius: "3px", background: "#fff", padding: "1px", flexShrink: 0 }}
+                                    />
+                                )}
+                                <div style={{ flex: 1, overflow: "hidden", lineHeight: "1.1" }}>
+                                    <div style={{
+                                        fontWeight: "bold",
+                                        fontSize: "10.5px",
+                                        color: "#4a2c11",
+                                        textTransform: "uppercase",
+                                        overflow: "hidden"
+                                    }}>
+                                        {"SHEIKH TAIS ACADEMY Senior Secondary"}
+                                    </div>
+                                    {schoolMotto && (
+                                        <div style={{ fontSize: "10.5px", color: "#653818", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                            {schoolMotto}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div style={{ flex: 1, background: "#fdfbf7", display: "flex", gap: "8px", alignItems: "center", padding: "0 8px", color: "#2d1a0a" }}>
+                                <img
+                                    src={viewingPupil.userPhotoUrl || "https://via.placeholder.com/80"}
+                                    alt={viewingPupil.studentName}
+                                    style={{ width: "100px", height: "100px", borderRadius: "5px", objectFit: "cover", border: "1.5px solid #4a2c11", flexShrink: 0 }}
+                                />
+                                <div style={{ fontSize: "10px", lineHeight: "1.3", flex: 1, overflow: "hidden", color: "#2d1a0a" }}>
+                                    <div style={{
+                                        fontWeight: "bold",
+                                        fontSize: "15px",
+                                        color: "#800000",
+                                        whiteSpace: "normal",
+                                        overflowWrap: "break-word"
+                                    }}>
+                                        {viewingPupil.studentName}
+                                    </div>
+                                    <div style={{ fontSize: "15px", color: "#2d1a0a" }}><strong style={{ color: "#4a2c11" }}>ID:</strong> {viewingPupil.registrationFormNo}</div>
+                                    <div style={{ fontSize: "15px", color: "#2d1a0a" }}><strong style={{ color: "#4a2c11" }}>Level:</strong> {formatClassName(viewingPupil.class)}</div>
+                                </div>
+                            </div>
+
+                            <div style={{
+                                position: "absolute",
+                                bottom: "30px",
+                                right: "35px",
+                                background: "#fff",
+                                padding: "2px",
+                                borderRadius: "4px",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                boxShadow: "0 1px 4px rgba(0,0,0,0.25)",
+                                border: "1px solid #4a2c11",
+                                zIndex: 2
+                            }}>
+                                <QRCodeSVG
+                                    value={viewingPupil.studentID || ""}
+                                    size={42}
+                                    level="M"
+                                    includeMargin={false}
+                                />
+                            </div>
+
+                            <div style={{
+                                display: "flex",
+                                alignItems: "center",
+                                background: "#ffffff",
+                                padding: "4px 8px",
+                                minHeight: "36px",
+                                paddingRight: "60px",
+                                borderTop: "1px solid #d6c3ad"
+                            }}>
+                                <div style={{ fontSize: "10px", color: "#2d1a0a", lineHeight: "1.1", overflow: "hidden" }}>
+                                    {schoolAddress && <div style={{ fontStyle: "italic", fontWeight: "500", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>"{schoolAddress}"</div>}
+                                    {schoolContact && <div style={{ whiteSpace: "nowrap", overflow: "hidden", fontWeight: "500", textOverflow: "ellipsis" }}>Tel: {schoolContact}</div>}
+                                    {!schoolAddress && !schoolContact && <div>Official School Pass</div>}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "center", gap: "10px", flexWrap: "wrap", width: "100%" }}>
+                            <button
+                                onClick={() => handleDownloadSingle(viewingPupil)}
+                                disabled={isDownloading}
+                                style={{
+                                    padding: "10px 16px",
+                                    background: isDownloading ? "#9ca3af" : "#4a2c11",
+                                    color: "#fff",
+                                    border: "none",
+                                    borderRadius: "6px",
+                                    cursor: isDownloading ? "not-allowed" : "pointer",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                    fontWeight: "600"
+                                }}
+                            >
+                                <FaDownload />
+                                {isDownloading ? "Downloading..." : "Download JPG"}
+                            </button>
+
+                            <button
+                                onClick={() => setViewingPupil(null)}
+                                style={{
+                                    padding: "10px 16px",
+                                    background: "#e5e7eb",
+                                    color: "#374151",
+                                    border: "none",
+                                    borderRadius: "6px",
+                                    cursor: "pointer",
+                                    fontWeight: "600"
+                                }}
+                            >
+                                Close
+                            </button>
+                        </div>
+
+                        <small style={{ color: "#6b7280", textAlign: "center" }}>
+                            Downloads a 600 DPI JPG (3.55in × 2.25in) directly for your Epson L8050.
+                        </small>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

@@ -4,17 +4,19 @@ import { QRCodeSVG } from "qrcode.react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "../../../firebase";
 import { useAuth } from "../Security/AuthContext";
-import { FaPrint, FaCheckSquare, FaSquare, FaSearch, FaTimes, FaCheck } from "react-icons/fa";
+import { FaArrowLeft, FaArrowRight, FaPrint, FaCheckSquare, FaSquare } from "react-icons/fa";
 
 // ---- CARD DIMENSIONS ----
 const CARD_WIDTH = "3.55in";
 const CARD_HEIGHT = "2.25in";
 const GAP_BETWEEN_CARDS = "0.35in";
 const CARDS_PER_ROW = 2;
+const ROWS_PER_PAGE = 4;
+const CARDS_PER_BROWSER_PAGE = CARDS_PER_ROW * ROWS_PER_PAGE;
 
 const formatClassName = (className) => {
     if (!className) return "";
-    return className.trim().slice(0, 5);
+    return className.trim().slice(0, 3);
 };
 
 const PupilIDCard = () => {
@@ -33,9 +35,9 @@ const PupilIDCard = () => {
     const [pupils, setPupils] = useState([]);
     const [selectedClass, setSelectedClass] = useState("All");
     const [selectedAcademicYear, setSelectedAcademicYear] = useState("All");
-    const [searchQuery, setSearchQuery] = useState("");
-    
-    // Track selected pupil IDs (Deselected by default)
+    const [currentPage, setCurrentPage] = useState(1);
+
+    // Track selected pupil IDs for selective printing
     const [selectedPupilIds, setSelectedPupilIds] = useState([]);
 
     useEffect(() => {
@@ -47,28 +49,27 @@ const PupilIDCard = () => {
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             setPupils(data);
+            // Default selection: select all loaded pupils
+            setSelectedPupilIds(data.map(p => p.id));
         });
         return () => unsubscribe();
     }, [currentSchoolId]);
 
-    // Reset selected pupils ONLY when class changes
-    const handleClassChange = (e) => {
-        setSelectedClass(e.target.value);
-        setSelectedPupilIds([]);
-    };
-
     const classOptions = ["All", ...new Set(pupils.map(p => p.class).filter(Boolean))];
     const academicYearOptions = ["All", ...new Set(pupils.map(p => p.academicYear).filter(Boolean))];
 
-    // Filter pupils by Class, Academic Year, and Name Search
     const filteredPupils = pupils.filter(p => {
         const matchesClass = selectedClass === "All" || p.class === selectedClass;
         const matchesYear = selectedAcademicYear === "All" || p.academicYear === selectedAcademicYear;
-        const matchesName = !searchQuery.trim() || 
-            (p.studentName && p.studentName.toLowerCase().includes(searchQuery.toLowerCase().trim()));
-        
-        return matchesClass && matchesYear && matchesName;
+        return matchesClass && matchesYear;
     });
+
+    const totalPages = Math.ceil(filteredPupils.length / CARDS_PER_BROWSER_PAGE) || 1;
+    const startIndex = (currentPage - 1) * CARDS_PER_BROWSER_PAGE;
+    const visiblePupils = filteredPupils.slice(startIndex, startIndex + CARDS_PER_BROWSER_PAGE);
+
+    const handleNext = () => currentPage < totalPages && setCurrentPage(currentPage + 1);
+    const handlePrevious = () => currentPage > 1 && setCurrentPage(currentPage - 1);
 
     // Toggle individual selection
     const toggleSelectPupil = (id) => {
@@ -77,20 +78,20 @@ const PupilIDCard = () => {
         );
     };
 
-    // Select visible cards without losing existing selections from other queries
-    const handleSelectAllVisible = () => {
-        const visibleIds = filteredPupils.map(p => p.id);
-        setSelectedPupilIds(prev => Array.from(new Set([...prev, ...visibleIds])));
-    };
+    // Toggle all visible pupils on current view
+    const isAllVisibleSelected = visiblePupils.length > 0 && visiblePupils.every(p => selectedPupilIds.includes(p.id));
 
-    // Deselect only currently visible cards
-    const handleDeselectAllVisible = () => {
-        const visibleIds = filteredPupils.map(p => p.id);
-        setSelectedPupilIds(prev => prev.filter(id => !visibleIds.includes(id)));
+    const toggleSelectAllVisible = () => {
+        const visibleIds = visiblePupils.map(p => p.id);
+        if (isAllVisibleSelected) {
+            setSelectedPupilIds(prev => prev.filter(id => !visibleIds.includes(id)));
+        } else {
+            setSelectedPupilIds(prev => [...new Set([...prev, ...visibleIds])]);
+        }
     };
 
     return (
-        <div style={{ padding: "20px", display: "flex", flexDirection: "column", alignItems: "center", minHeight: "100vh", background: "#f8f6f4" }}>
+        <div style={{ padding: "20px", display: "flex", flexDirection: "column", alignItems: "center", minHeight: "100vh", background: "#fdfbf7" }}>
             {/* STRICT PRINT CSS TO HIDE UNSELECTED CARDS AND INTERFACE */}
             <style>
                 {`
@@ -98,7 +99,7 @@ const PupilIDCard = () => {
                         body * {
                             visibility: hidden !important;
                         }
-                        .grid, .grid * {
+                        .printable-card, .printable-card * {
                             visibility: visible !important;
                         }
                         .grid {
@@ -112,9 +113,11 @@ const PupilIDCard = () => {
                             margin: 0 !important;
                             padding: 0 !important;
                         }
+                        .unselected-card {
+                            display: none !important;
+                        }
                         .print\\:hidden { 
                             display: none !important; 
-                            visibility: hidden !important;
                         }
                         @page { 
                             size: A4 portrait; 
@@ -132,43 +135,27 @@ const PupilIDCard = () => {
             </style>
 
             {/* Action Bar */}
-            <div className="print:hidden" style={{ width: "100%", maxWidth: "850px", marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "15px" }}>
-                <h2 style={{ fontSize: "24px", fontWeight: "bold", margin: 0, color: "#36200d" }}>Pupil & Staff ID Cards</h2>
-                
+            <div className="print:hidden" style={{ width: "100%", maxWidth: "800px", marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "15px" }}>
+                <h2 style={{ fontSize: "24px", fontWeight: "bold", margin: 0, color: "#4a2c11" }}>Pupil & Staff ID Cards</h2>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    {/* Student Name Search Input */}
-                    <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                        <FaSearch style={{ position: "absolute", left: "10px", color: "#8c7b70", fontSize: "12px" }} />
-                        <input 
-                            type="text"
-                            placeholder="Search name..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            style={{
-                                padding: "6px 28px 6px 30px",
-                                borderRadius: "4px",
-                                border: "1px solid #d4c8be",
-                                background: "#fff",
-                                fontSize: "14px",
-                                outline: "none",
-                                width: "160px"
-                            }}
-                        />
-                        {searchQuery && (
-                            <FaTimes 
-                                onClick={() => setSearchQuery("")}
-                                style={{ position: "absolute", right: "10px", color: "#8c7b70", cursor: "pointer", fontSize: "12px" }} 
-                            />
-                        )}
-                    </div>
 
-                    {/* Class Filter Dropdown */}
+                    <button
+                        onClick={toggleSelectAllVisible}
+                        style={{ padding: "6px 12px", background: "#653818", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", fontWeight: "600" }}
+                    >
+                        {isAllVisibleSelected ? <FaCheckSquare /> : <FaSquare />}
+                        {isAllVisibleSelected ? "Deselect Page" : "Select Page"}
+                    </button>
+
                     <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-                        <label style={{ fontSize: "14px", fontWeight: "600", color: "#4a331e" }}>Class:</label>
-                        <select 
-                            value={selectedClass} 
-                            onChange={handleClassChange}
-                            style={{ padding: "6px 12px", borderRadius: "4px", border: "1px solid #d4c8be", background: "#fff" }}
+                        <label style={{ fontSize: "14px", fontWeight: "600", color: "#4a2c11" }}>Class:</label>
+                        <select
+                            value={selectedClass}
+                            onChange={(e) => {
+                                setSelectedClass(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            style={{ padding: "6px 12px", borderRadius: "4px", border: "1px solid #c8b6a6", background: "#fff" }}
                         >
                             {classOptions.map((cls) => (
                                 <option key={cls} value={cls}>{cls}</option>
@@ -176,13 +163,15 @@ const PupilIDCard = () => {
                         </select>
                     </div>
 
-                    {/* Academic Year Filter Dropdown */}
                     <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-                        <label style={{ fontSize: "14px", fontWeight: "600", color: "#4a331e" }}>Year:</label>
-                        <select 
-                            value={selectedAcademicYear} 
-                            onChange={(e) => setSelectedAcademicYear(e.target.value)}
-                            style={{ padding: "6px 12px", borderRadius: "4px", border: "1px solid #d4c8be", background: "#fff" }}
+                        <label style={{ fontSize: "14px", fontWeight: "600", color: "#4a2c11" }}>Year:</label>
+                        <select
+                            value={selectedAcademicYear}
+                            onChange={(e) => {
+                                setSelectedAcademicYear(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            style={{ padding: "6px 12px", borderRadius: "4px", border: "1px solid #c8b6a6", background: "#fff" }}
                         >
                             {academicYearOptions.map((year) => (
                                 <option key={year} value={year}>{year}</option>
@@ -190,21 +179,20 @@ const PupilIDCard = () => {
                         </select>
                     </div>
 
-                    {/* Print Button */}
-                    <button 
-                        onClick={() => window.print()} 
+                    <button
+                        onClick={() => window.print()}
                         disabled={selectedPupilIds.length === 0}
-                        style={{ 
-                            padding: "8px 16px", 
-                            background: selectedPupilIds.length > 0 ? "#4a2c11" : "#9ca3af", 
-                            color: "#fff", 
-                            border: "none", 
-                            borderRadius: "6px", 
-                            cursor: selectedPupilIds.length > 0 ? "pointer" : "not-allowed", 
-                            display: "flex", 
-                            alignItems: "center", 
-                            gap: "6px", 
-                            fontWeight: "600" 
+                        style={{
+                            padding: "8px 16px",
+                            background: selectedPupilIds.length === 0 ? "#9ca3af" : "#4a2c11",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: "6px",
+                            cursor: selectedPupilIds.length === 0 ? "not-allowed" : "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            fontWeight: "600"
                         }}
                     >
                         <FaPrint /> Print Selected ({selectedPupilIds.length})
@@ -212,178 +200,204 @@ const PupilIDCard = () => {
                 </div>
             </div>
 
-            {/* Quick Selection Toolbar */}
-            <div className="print:hidden" style={{ width: "100%", maxWidth: "850px", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "15px", background: "#fff", padding: "10px 15px", borderRadius: "6px", border: "1px solid #e5ded8" }}>
-                <span style={{ fontSize: "14px", fontWeight: "600", color: "#4a331e" }}>
-                    Showing {filteredPupils.length} pupils | <strong style={{ color: "#4a2c11" }}>{selectedPupilIds.length} Total Selected</strong>
-                </span>
-                <div style={{ display: "flex", gap: "12px" }}>
-                    <button 
-                        onClick={handleSelectAllVisible}
-                        style={{ background: "none", border: "none", color: "#4a2c11", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px", fontSize: "13px" }}
+            {/* Pagination controls */}
+            {totalPages > 1 && (
+                <div className="print:hidden" style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "15px", marginBottom: "20px" }}>
+                    <button
+                        onClick={handlePrevious}
+                        disabled={currentPage === 1}
+                        style={{ padding: "6px 12px", background: "#e6ded6", color: "#4a2c11", border: "none", borderRadius: "6px", cursor: currentPage === 1 ? "not-allowed" : "pointer", opacity: currentPage === 1 ? 0.5 : 1, display: "flex", alignItems: "center", gap: "5px", fontWeight: "600" }}
                     >
-                        <FaCheckSquare /> Select Visible
+                        <FaArrowLeft size={12} /> Previous
                     </button>
-                    <button 
-                        onClick={handleDeselectAllVisible}
-                        style={{ background: "none", border: "none", color: "#8c7b70", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px", fontSize: "13px" }}
+                    <span style={{ fontSize: "14px", fontWeight: "600", color: "#4a2c11" }}>
+                        Page {currentPage} of {totalPages}
+                    </span>
+                    <button
+                        onClick={handleNext}
+                        disabled={currentPage === totalPages}
+                        style={{ padding: "6px 12px", background: "#e6ded6", color: "#4a2c11", border: "none", borderRadius: "6px", cursor: currentPage === totalPages ? "not-allowed" : "pointer", opacity: currentPage === totalPages ? 0.5 : 1, display: "flex", alignItems: "center", gap: "5px", fontWeight: "600" }}
                     >
-                        <FaSquare /> Deselect Visible
+                        Next <FaArrowRight size={12} />
                     </button>
                 </div>
-            </div>
+            )}
 
             {/* ID Cards Grid */}
-            <div 
-                className="grid" 
-                style={{ 
-                    display: "grid", 
-                    gridTemplateColumns: `repeat(${CARDS_PER_ROW}, ${CARD_WIDTH})`, 
-                    gap: GAP_BETWEEN_CARDS, 
+            <div
+                className="grid"
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${CARDS_PER_ROW}, ${CARD_WIDTH})`,
+                    gap: GAP_BETWEEN_CARDS,
                     justifyContent: "center",
                     width: "100%",
-                    maxWidth: "850px"
+                    maxWidth: "800px"
                 }}
             >
-                {filteredPupils.length > 0 ? (
-                    filteredPupils.map((pupil) => {
+                {visiblePupils.length > 0 ? (
+                    visiblePupils.map((pupil) => {
                         const isSelected = selectedPupilIds.includes(pupil.id);
+                        const topBottomBg = isSelected ? "#ffffff" : "#f9fafb";
+                        const bodyBg = isSelected ? "#fdfbf7" : "#E8D5BD";
+                        const headingColor = "#4a2c11";
+                        const subtextColor = "#653818";
+                        const bodyTextColor = "#2d1a0a";
 
                         return (
-                            <div 
-                                key={pupil.id} 
-                                className={!isSelected ? "print:hidden" : ""}
-                                onClick={() => toggleSelectPupil(pupil.id)}
+                            <div
+                                key={pupil.id}
+                                className={isSelected ? "printable-card" : "unselected-card"}
                                 style={{
                                     width: CARD_WIDTH,
                                     height: CARD_HEIGHT,
-                                    border: isSelected ? "3px solid #4a2c11" : "1px dashed #b8aca0",
+                                    border: isSelected ? "2px solid #4a2c11" : "1px dashed #c8b6a6",
                                     borderRadius: "8px",
                                     overflow: "hidden",
                                     boxSizing: "border-box",
                                     display: "flex",
                                     flexDirection: "column",
                                     justifyContent: "space-between",
-                                    background: isSelected 
-                                        ? "linear-gradient(135deg, #ffffff 0%, #faf6f0 100%)" 
-                                        : "#ffffff",
-                                    boxShadow: isSelected ? "0 4px 12px rgba(74, 44, 17, 0.25)" : "none",
-                                    opacity: isSelected ? 1 : 0.55,
+                                    background: bodyBg,
+                                    boxShadow: isSelected ? "0 2px 6px rgba(0,0,0,0.12)" : "none",
                                     pageBreakInside: "avoid",
                                     position: "relative",
-                                    cursor: "pointer",
-                                    transition: "all 0.15s ease"
+                                    opacity: isSelected ? 1 : 0.6
                                 }}
                             >
-                                {/* Selection Badge / Tag */}
-                                <div 
+                                {/* Checkbox Selector (Hidden on print) */}
+                                <div
                                     className="print:hidden"
+                                    onClick={() => toggleSelectPupil(pupil.id)}
                                     style={{
                                         position: "absolute",
                                         top: "4px",
                                         right: "4px",
                                         zIndex: 10,
-                                        background: "rgba(255, 255, 255, 0.95)",
+                                        background: "rgba(255, 255, 255, 0.9)",
                                         borderRadius: "4px",
-                                        padding: "3px 6px",
+                                        padding: "2px 4px",
+                                        cursor: "pointer",
                                         display: "flex",
                                         alignItems: "center",
-                                        gap: "4px",
-                                        fontSize: "10px",
-                                        fontWeight: "bold",
-                                        color: isSelected ? "#4a2c11" : "#666",
                                         boxShadow: "0 1px 3px rgba(0,0,0,0.2)"
                                     }}
                                 >
-                                    {isSelected ? <><FaCheck size={10} color="#4a2c11" /> Selected</> : "Click to Select"}
+                                    <input
+                                        type="checkbox"
+                                        checked={isSelected}
+                                        onChange={() => {}} // Handled by parent div click
+                                        style={{ cursor: "pointer" }}
+                                    />
                                 </div>
 
-                                {/* Header */}
-                                <div style={{ 
-                                    background: "linear-gradient(135deg, #36200d 0%, #4a2c11 100%)",
-                                    padding: "4px 8px", 
-                                    display: "flex", 
-                                    alignItems: "center", 
+                                {/* Header (Top) */}
+                                <div style={{
+                                    background: topBottomBg,
+                                    padding: "4px 8px",
+                                    display: "flex",
+                                    alignItems: "center",
                                     gap: "6px",
-                                    minHeight: "36px"
+                                    minHeight: "36px",
+                                    borderBottom: "1px solid #b59270"
                                 }}>
                                     {schoolLogoUrl && (
-                                        <img 
-                                            src={schoolLogoUrl} 
-                                            alt="School Logo" 
-                                            style={{ width: "26px", height: "26px", objectFit: "contain", borderRadius: "3px", background: "#fff", padding: "1px", flexShrink: 0 }} 
+                                        <img
+                                            src={schoolLogoUrl}
+                                            alt="School Logo"
+                                            style={{ width: "26px", height: "26px", objectFit: "contain", borderRadius: "3px", background: "#fff", padding: "1px", flexShrink: 0 }}
                                         />
                                     )}
                                     <div style={{ flex: 1, overflow: "hidden", lineHeight: "1.1" }}>
-                                        <div style={{ 
-                                            fontWeight: "bold", 
-                                            fontSize: "10.5px", 
-                                            color: "#ffffff", 
-                                            textTransform: "uppercase", 
+                                        <div style={{
+                                            fontWeight: "bold",
+                                            fontSize: "10.5px",
+                                            color: headingColor,
+                                            textTransform: "uppercase",
                                             wordBreak: "break-word",
                                             display: "-webkit-box",
                                             WebkitLineClamp: 2,
                                             WebkitBoxOrient: "vertical",
                                             overflow: "hidden"
                                         }}>
-                                            {schoolName || "SHEIKH TAIS ACADEMY PRIMARY"}
+                                            {"SHEIKH TAIS ACADEMY Senior Secondary"}
                                         </div>
                                         {schoolMotto && (
-                                            <div style={{ fontSize: "10.5px", color: "#e8d8c8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                            <div style={{ fontSize: "10.5px", color: subtextColor, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                                                 {schoolMotto}
                                             </div>
                                         )}
                                     </div>
                                 </div>
 
-                                {/* Card Body */}
-                                <div style={{ display: "flex", gap: "8px", alignItems: "center", padding: "0 8px", margin: "2px 0" }}>
-                                    <img 
-                                        src={pupil.userPhotoUrl || "https://via.placeholder.com/80"} 
-                                        alt={pupil.studentName} 
-                                        style={{ width: "100px", height: "100px", borderRadius: "5px", objectFit: "cover", border: "1px solid #4a2c11", flexShrink: 0 }}
+                                {/* Card Body (Richer Light Brown) */}
+                                <div style={{
+                                    flex: 1,
+                                    background: bodyBg,
+                                    display: "flex",
+                                    gap: "8px",
+                                    alignItems: "center",
+                                    padding: "0 8px",
+                                    color: bodyTextColor
+                                }}>
+                                    <img
+                                        src={pupil.userPhotoUrl || "https://via.placeholder.com/80"}
+                                        alt={pupil.studentName}
+                                        style={{ width: "100px", height: "100px", borderRadius: "5px", objectFit: "cover", border: "1.5px solid #4a2c11", flexShrink: 0 }}
                                     />
-                                    <div style={{ fontSize: "10px", lineHeight: "1.3", flex: 1, overflow: "hidden", color: "#36200d" }}>
-                                        <div style={{ fontWeight: "bold", fontSize: "15px", color: "#4a2c11", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                            {pupil.studentName}
-                                        </div>
-                                        <div style={{ fontSize: "15px" }}><strong>ID:</strong> {pupil.registrationFormNo}</div>
-                                        <div style={{ fontSize: "15px" }}><strong>Level:</strong> {formatClassName(pupil.class)}</div>
+                                    <div style={{ fontSize: "10px", lineHeight: "1.3", flex: 1, overflow: "hidden", color: bodyTextColor }}>
+                                      <div
+    style={{
+        fontWeight: "bold",
+        fontSize: "15px",
+        color: "#800000",
+        whiteSpace: "normal",
+        overflow: "visible",
+        textOverflow: "unset",
+        overflowWrap: "break-word"
+    }}
+>
+    {pupil.studentName}
+</div>
+                                        <div style={{ fontSize: "15px", color: bodyTextColor }}><strong style={{ color: headingColor }}>ID:</strong> {pupil.registrationFormNo}</div>
+                                        <div style={{ fontSize: "15px", color: bodyTextColor }}><strong style={{ color: headingColor }}>Level:</strong> {formatClassName(pupil.class)}</div>
                                     </div>
                                 </div>
 
                                 {/* Floating QR Code */}
-                                <div style={{ 
+                                <div style={{
                                     position: "absolute",
                                     bottom: "30px",
                                     right: "35px",
-                                    background: "#fff", 
-                                    padding: "2px", 
+                                    background: "#fff",
+                                    padding: "2px",
                                     borderRadius: "4px",
                                     display: "flex",
                                     alignItems: "center",
                                     justifyContent: "center",
                                     boxShadow: "0 1px 4px rgba(0,0,0,0.25)",
+                                    border: "1px solid #4a2c11",
                                     zIndex: 2
                                 }}>
-                                    <QRCodeSVG 
-                                        value={pupil.studentID || pupil.registrationFormNo || ""} 
+                                    <QRCodeSVG
+                                        value={pupil.studentID}
                                         size={42}
                                         level="M"
                                         includeMargin={false}
                                     />
                                 </div>
 
-                                {/* Card Footer */}
-                                <div style={{ 
-                                    display: "flex", 
-                                    alignItems: "center", 
-                                    background: "linear-gradient(135deg, #36200d 0%, #4a2c11 100%)",
+                                {/* Card Footer (Bottom) */}
+                                <div style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    background: topBottomBg,
                                     padding: "4px 8px",
                                     minHeight: "36px",
-                                    paddingRight: "60px"
+                                    paddingRight: "60px",
+                                    borderTop: "1px solid #b59270"
                                 }}>
-                                    <div style={{ fontSize: "10px", color: "#f3ece6", lineHeight: "1.1", overflow: "hidden" }}>
+                                    <div style={{ fontSize: "10px", color: bodyTextColor, lineHeight: "1.1", overflow: "hidden" }}>
                                         {schoolAddress && <div style={{ fontStyle: "italic", fontWeight: "500", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>"{schoolAddress}"</div>}
                                         {schoolContact && <div style={{ whiteSpace: "nowrap", overflow: "hidden", fontWeight: "500", textOverflow: "ellipsis" }}>Tel: {schoolContact}</div>}
                                         {!schoolAddress && !schoolContact && <div>Official School Pass</div>}
@@ -393,8 +407,8 @@ const PupilIDCard = () => {
                         );
                     })
                 ) : (
-                    <div style={{ gridColumn: "1 / -1", textAlign: "center", color: "#8c7b70", padding: "40px" }}>
-                        No pupils found matching your search and filter criteria.
+                    <div style={{ gridColumn: "1 / -1", textAlign: "center", color: "#6b7280", padding: "40px" }}>
+                        No pupils found for the selected filters.
                     </div>
                 )}
             </div>
@@ -402,4 +416,4 @@ const PupilIDCard = () => {
     );
 };
 
-export default PupilIDCard;
+export default PupilIDCard;         

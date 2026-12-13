@@ -348,6 +348,7 @@ const PupilIDCard = () => {
                                         </div>
                                         <div style={{ fontSize: "15px" }}><strong>ID:</strong> {pupil.studentID}</div>
                                         <div style={{ fontSize: "15px" }}><strong>Class:</strong> {pupil.class}</div>
+                                    
                                       
                                     </div>
                                 </div>

@@ -324,11 +324,23 @@ const PupilIDCard = () => {
                                         }}>
                                             {schoolName || "STUDENT ID CARD"}
                                         </div>
-                                        {schoolAddress && (
-                                            <div style={{ fontSize: "6.5px", color: "#e0f7fa", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                                {schoolAddress}
-                                            </div>
-                                        )}
+                                       {schoolAddress && (
+    <div
+        style={{
+             fontWeight: "bold", 
+            fontSize: "10px",
+            color: "#e0f7fa",
+            whiteSpace: "nowrap",
+            overflow: "visible",
+            textOverflow: "clip",
+            width: "100%",
+            lineHeight: "1",
+            display: "block"
+        }}
+    >
+        {schoolAddress}
+    </div>
+)}
                                     </div>
                                     <span style={{ fontSize: "8.5px", fontWeight: "600", color: "#fff9c4", whiteSpace: "nowrap", flexShrink: 0, paddingRight: "18px" }}>
                                         {pupil.academicYear || ""}
@@ -343,11 +355,12 @@ const PupilIDCard = () => {
                                         style={{ width: "100px", height: "100px", borderRadius: "5px", objectFit: "cover", border: "1px solid #0D47A1", flexShrink: 0 }}
                                     />
                                     <div style={{ fontSize: "10px", lineHeight: "1.3", flex: 1, overflow: "hidden", color: "#1A237E" }}>
-                                        <div style={{ fontWeight: "bold", fontSize: "15px", color: "#0D47A1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                        <div style={{ fontWeight: "bold", fontSize: "15px", color: "#0D47A1", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
                                             {pupil.studentName}
                                         </div>
                                         <div style={{ fontSize: "15px" }}><strong>ID:</strong> {pupil.studentID}</div>
-                                        <div style={{ fontSize: "15px" }}><strong>Class:</strong> {pupil.class}</div>
+                                        {/* <div style={{ fontSize: "15px" }}><strong>Class:</strong> {pupil.class}</div> */}
+                                            <div style={{ fontSize: "15px" }}><strong>Level:</strong> SSS 1 - 3</div>
                                       
                                     </div>
                                 </div>

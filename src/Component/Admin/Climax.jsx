@@ -74,7 +74,7 @@ import StaffAttendanceScanner from "../Staff/StaffAttendanceScannerClimaxPri";
 import StaffAttendanceScannerClimaxPSec from "../Staff/StaffAttendanceScannerClimaxPSec";
 import StaffAttendanceRecords from "../Staff/StaffAttendanceRecords";
 import StaffPayroll from "../Staff/StaffPayroll";
-import PupilIDCardScan from "../PupilsPage/PupilIDCardScanYaweh";
+import PupilIDCardScan from "../PupilsPage/PupilIDCardScanClimax";
 import PupilIDCardBack from "../PupilsPage/PupilIDCardBackYaweh";
 import PupilAttendanceScanner from "../PupilsPage/PupilAttendanceScannerClimax";
 import PupilAttendanceScannerClimaxSec from "../PupilsPage/PupilAttendanceScannerClimaxSec";
@@ -214,8 +214,8 @@ const NAV_ITEMS = [
     label: "Qr code Attendance-Pupil",
     icon: <MdBarChart />,
     children: [
-      // { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
-      // { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
+      { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
+      { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
       { key: "PupilAttendanceScanner", label: "Primary Scanner", icon: <MdPerson /> },
       { key: "PupilAttendanceScannerClimaxSec", label: "Secondary Scanner", icon: <MdPerson /> },
       { key: "ManualAttendance", label: "Primary Manual", icon: <MdPerson /> },

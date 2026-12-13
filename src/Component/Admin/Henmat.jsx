@@ -194,24 +194,24 @@ const NAV_ITEMS = [
 
     ],
   },
-  // {
-  //   key: "editPhotos",
-  //   label: "Edit id card photos",
-  //   icon: <MdBarChart />,
-  //   children: [
-  //     { key: "TeacherPhotoManager", label: "Teacher Zoom & Crop", icon: <MdPerson /> },
-  //     { key: "TeacherPhotoEditor", label: "Remove Bg", icon: <MdPerson /> },
-  //     { key: "PupilPhotoManager", label: "Pupil Zoom & Crop", icon: <MdPerson /> },
-  //     { key: "PupilPhotoEditor", label: "Remove Bg pupil", icon: <MdPerson /> },
-  //   ],
-  // },
+  {
+    key: "editPhotos",
+    label: "Edit id card photos",
+    icon: <MdBarChart />,
+    children: [
+      { key: "TeacherPhotoManager", label: "Teacher Zoom & Crop", icon: <MdPerson /> },
+      { key: "TeacherPhotoEditor", label: "Remove Bg", icon: <MdPerson /> },
+      { key: "PupilPhotoManager", label: "Pupil Zoom & Crop", icon: <MdPerson /> },
+      { key: "PupilPhotoEditor", label: "Remove Bg pupil", icon: <MdPerson /> },
+    ],
+  },
   {
     key: "qrcode-Pupil",
     label: "Qr code Attendance-Pupil",
     icon: <MdBarChart />,
     children: [
-      // { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
-      // { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
+      { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
+      { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
       { key: "PupilAttendanceScanner", label: "Attendance Scanner", icon: <MdPerson /> },
       { key: "PupilAttendanceLogs", label: "Pupil Attendance Logs", icon: <MdPerson /> },
     ],
@@ -222,7 +222,7 @@ const NAV_ITEMS = [
     icon: <MdBarChart />,
     children: [
       { key: "TeacherIDCards", label: "Teacher IDCards", icon: <MdPerson /> },
-      // { key: "StaffIDCardBackYaweh", label: "Teacher IDCards Back", icon: <MdPerson /> },
+      { key: "StaffIDCardBackYaweh", label: "Teacher IDCards Back", icon: <MdPerson /> },
       { key: "StaffAttendanceScanner", label: "Staff Attendance Scanner", icon: <MdPerson /> },
       { key: "StaffPayroll", label: "Staff Payrole", icon: <MdPerson /> },
       { key: "StaffAttendanceRecords", label: "Staff Attendance Records", icon: <MdPerson /> },
