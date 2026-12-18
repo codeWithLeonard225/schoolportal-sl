@@ -26,6 +26,7 @@ const ReportCardTermly = () => {
   const [classGradesData, setClassGradesData] = useState([]);
   const [pupilGradesData, setPupilGradesData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [downloadingAll, setDownloadingAll] = useState(false);
   const [selectedTerm, setSelectedTerm] = useState("Term 1");
   const location = useLocation();
   const [classesCache, setClassesCache] = useState([]);
@@ -48,55 +49,56 @@ const ReportCardTermly = () => {
     "Term 3": ["Term 3 T1", "Term 3 T2"],
   };
 
-// Helper to identify Nursery 3 (100-mark scale, pass >= 50)
-const isNursery3 = (trimmed) => {
-  const lower = trimmed.toLowerCase();
-  return lower.startsWith("nursery 3") || lower.startsWith("nur 3");
-};
+  // Helper to identify Nursery 3 (100-mark scale, pass >= 50)
+  const isNursery3 = (trimmed) => {
+    const lower = trimmed.toLowerCase();
+    return lower.startsWith("nursery 3") || lower.startsWith("nur 3");
+  };
 
-// Helper to identify Nursery 1 & 2 (50-mark scale, pass >= 25)
-const isNursery1Or2 = (trimmed) => {
-  const lower = trimmed.toLowerCase();
-  return (
-    !isNursery3(trimmed) &&
-    (lower.startsWith("nursery") || lower.startsWith("nur"))
-  );
-};
+  // Helper to identify Nursery 1 & 2 (50-mark scale, pass >= 25)
+  const isNursery1Or2 = (trimmed) => {
+    const lower = trimmed.toLowerCase();
+    return (
+      !isNursery3(trimmed) &&
+      (lower.startsWith("nursery") || lower.startsWith("nur"))
+    );
+  };
 
-// Dynamic passing threshold based on class prefix
-const getPassingThreshold = (className) => {
-  if (!className) return 50;
-  const trimmed = className.trim();
+  // Dynamic passing threshold based on class prefix
+  const getPassingThreshold = (className) => {
+    if (!className) return 50;
+    const trimmed = className.trim();
 
-  if (isNursery1Or2(trimmed)) {
-    return 25; // Pass >= 25 (out of 50), fail < 25
-  }
-  if (
-    trimmed.startsWith("Class") ||
-    trimmed.startsWith("Prep") ||
-    isNursery3(trimmed)
-  ) {
-    return 50; // Pass >= 50 (out of 100), fail < 50
-  }
-  if (trimmed.startsWith("JSS")) {
-    return 55; // Pass >= 55 (out of 100), fail < 55
-  }
-  if (trimmed.startsWith("SSS")) {
-    return 60; // Pass >= 60 (out of 100), fail < 60
-  }
-  return 50; // Default fallback
-};
+    if (isNursery1Or2(trimmed)) {
+      return 25; // Pass >= 25 (out of 50), fail < 25
+    }
+    if (
+      trimmed.startsWith("Class") ||
+      trimmed.startsWith("Prep") ||
+      isNursery3(trimmed)
+    ) {
+      return 50; // Pass >= 50 (out of 100), fail < 50
+    }
+    if (trimmed.startsWith("JSS")) {
+      return 55; // Pass >= 55 (out of 100), fail < 55
+    }
+    if (trimmed.startsWith("SSS")) {
+      return 60; // Pass >= 60 (out of 100), fail < 60
+    }
+    return 50; // Default fallback
+  };
 
-// Max score per subject for each class group
-const getMaxScoreForClass = (className) => {
-  if (!className) return 100;
-  const trimmed = className.trim();
+  // Max score per subject for each class group
+  const getMaxScoreForClass = (className) => {
+    if (!className) return 100;
+    const trimmed = className.trim();
 
-  if (isNursery1Or2(trimmed)) {
-    return 50; // Nursery 1 & 2 max score is 50
-  }
-  return 100; // Nursery 3, Class, Prep, JSS, SSS max score is 100
-};
+    if (isNursery1Or2(trimmed)) {
+      return 50; // Nursery 1 & 2 max score is 50
+    }
+    return 100; // Nursery 3, Class, Prep, JSS, SSS max score is 100
+  };
+
   // Remarks evaluated strictly from meanScore (or percentage when isPercentage = true)
   const getRemark = (meanScore, className, isPercentage = false) => {
     const mean = parseFloat(meanScore);
@@ -295,25 +297,14 @@ const getMaxScoreForClass = (className) => {
 
   const tests = termTests[selectedTerm];
 
-  // Memoized score statistics
-  const {
-    subjects,
-    reportRows,
-    totalMarks,
-    overallPercentage,
-    overallRank,
-    annualAverage,
-    annualRank,
-  } = useMemo(() => {
-    if (pupilGradesData.length === 0) {
+  // Helper to compute rows and summary metrics for any given pupil ID
+  const computePupilReport = (targetStudentID, targetGrades) => {
+    if (!targetStudentID || !targetGrades || targetGrades.length === 0) {
       return {
-        subjects: [],
         reportRows: [],
         totalMarks: 0,
         overallPercentage: 0,
         overallRank: "—",
-        annualAverage: "0.0",
-        annualRank: "—",
       };
     }
 
@@ -344,14 +335,14 @@ const getMaxScoreForClass = (className) => {
       classGradesData,
       pupilIDs,
       uniqueSubjects,
-      selectedPupil,
+      targetStudentID,
       totalSubjectPercentage
     );
 
     const rows = uniqueSubjects.map((subject) => {
       const scores = getTermScores(
         classGradesData,
-        selectedPupil,
+        targetStudentID,
         subject,
         selectedTerm
       );
@@ -362,24 +353,28 @@ const getMaxScoreForClass = (className) => {
         test2: scores.t2 ?? "",
         mean: scores.mean ?? "",
         rank:
-          subjectRanks[`${subject}_${selectedTerm}`]?.[selectedPupil] ?? "—",
+          subjectRanks[`${subject}_${selectedTerm}`]?.[targetStudentID] ?? "—",
         annualRank:
-          annualSubjectRanks[subject]?.[selectedPupil] ?? "—",
+          annualSubjectRanks[subject]?.[targetStudentID] ?? "—",
       };
     });
 
     return {
-      subjects: uniqueSubjects,
       reportRows: rows,
-      totalMarks:
-        metrics.termSummaries[selectedTerm]?.total || 0,
-      overallPercentage:
-        metrics.termSummaries[selectedTerm]?.percentage || 0,
-      overallRank:
-        metrics.termSummaries[selectedTerm]?.rank || "—",
-      annualAverage: metrics.annualSummary.avg,
-      annualRank: metrics.annualSummary.rank,
+      totalMarks: metrics.termSummaries[selectedTerm]?.total || 0,
+      overallPercentage: metrics.termSummaries[selectedTerm]?.percentage || 0,
+      overallRank: metrics.termSummaries[selectedTerm]?.rank || "—",
     };
+  };
+
+  // Memoized score statistics for currently selected pupil
+  const {
+    reportRows,
+    totalMarks,
+    overallPercentage,
+    overallRank,
+  } = useMemo(() => {
+    return computePupilReport(selectedPupil, pupilGradesData);
   }, [
     classGradesData,
     pupilGradesData,
@@ -413,246 +408,283 @@ const getMaxScoreForClass = (className) => {
     return "bg-slate-100 text-slate-700";
   };
 
-  // Handle PDF Printing
-  const handlePrintPDF = () => {
-    if (!pupilInfo) return;
+  const loadImage = (url) =>
+    new Promise((resolve) => {
+      if (!url) return resolve(null);
+      const img = new Image();
+      img.src = url;
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+    });
+
+  // Reusable PDF builder for a single pupil
+  const buildReportCardPdf = async (targetPupil, targetPupilGrades) => {
+    const {
+      reportRows: rows,
+      totalMarks: marks,
+      overallPercentage: percentage,
+      overallRank: rank,
+    } = computePupilReport(targetPupil.studentID, targetPupilGrades);
 
     const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "A4" });
-    const pupilPhotoUrl = pupilInfo.userPhotoUrl || "https://via.placeholder.com/96";
+    const pupilPhotoUrl = targetPupil.userPhotoUrl || "https://via.placeholder.com/96";
 
-    const loadImage = (url) =>
-      new Promise((resolve) => {
-        if (!url) return resolve(null);
-        const img = new Image();
-        img.src = url;
-        img.crossOrigin = "anonymous";
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-      });
+    const [logo, pupilPhoto] = await Promise.all([
+      loadImage(schoolLogoUrl),
+      loadImage(pupilPhotoUrl),
+    ]);
 
-    Promise.all([loadImage(schoolLogoUrl), loadImage(pupilPhotoUrl)]).then(([logo, pupilPhoto]) => {
-      let y = 35;
-      const pageWidth = doc.internal.pageSize.getWidth();
+    let y = 35;
+    const pageWidth = doc.internal.pageSize.getWidth();
 
-      doc.setFillColor(79, 70, 229);
-      doc.rect(40, y - 5, pageWidth - 80, 4, "F");
-      y += 20;
+    doc.setFillColor(79, 70, 229);
+    doc.rect(40, y - 5, pageWidth - 80, 4, "F");
+    y += 20;
 
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(22);
-      doc.setTextColor(30, 41, 59);
-      doc.text(schoolName || "Unknown School", pageWidth / 2, y, { align: "center" });
-      y += 15;
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(22);
+    doc.setTextColor(30, 41, 59);
+    doc.text(schoolName || "Unknown School", pageWidth / 2, y, { align: "center" });
+    y += 15;
 
-      if (logo) {
-        doc.addImage(logo, "PNG", 45, y, 65, 65);
-      }
+    if (logo) {
+      doc.addImage(logo, "PNG", 45, y, 65, 65);
+    }
 
-      doc.setFont("Helvetica", "normal");
-      doc.setFontSize(9);
-      doc.setTextColor(100, 116, 139);
+    doc.setFont("Helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(100, 116, 139);
 
-      const details = [
-        schoolAddress || "Address not found",
-        schoolMotto ? `"${schoolMotto}"` : null,
-        schoolContact ? `Contact: ${schoolContact}` : null,
-        email ? `Email: ${email}` : null
-      ].filter(Boolean);
+    const details = [
+      schoolAddress || "Address not found",
+      schoolMotto ? `"${schoolMotto}"` : null,
+      schoolContact ? `Contact: ${schoolContact}` : null,
+      email ? `Email: ${email}` : null
+    ].filter(Boolean);
 
-      details.forEach((line, index) => {
-        doc.text(line, pageWidth / 2, y + (index * 14), { align: "center" });
-      });
+    details.forEach((line, index) => {
+      doc.text(line, pageWidth / 2, y + (index * 14), { align: "center" });
+    });
 
-      const rightX = pageWidth - 110;
-      if (pupilPhoto) {
-        doc.setFillColor(241, 245, 249);
-        doc.rect(rightX - 2, y - 2, 69, 69, "F");
-        doc.addImage(pupilPhoto, "JPEG", rightX, y, 65, 65);
-      }
+    const rightX = pageWidth - 110;
+    if (pupilPhoto) {
+      doc.setFillColor(241, 245, 249);
+      doc.rect(rightX - 2, y - 2, 69, 69, "F");
+      doc.addImage(pupilPhoto, "JPEG", rightX, y, 65, 65);
+    }
 
-      y += 80;
+    y += 80;
 
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(1);
-      doc.line(40, y, pageWidth - 40, y);
-      y += 20;
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(1);
+    doc.line(40, y, pageWidth - 40, y);
+    y += 20;
 
-      doc.setFillColor(248, 250, 252);
-      doc.rect(40, y, pageWidth - 80, 48, "F");
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.5);
-      doc.rect(40, y, pageWidth - 80, 48, "S");
+    doc.setFillColor(248, 250, 252);
+    doc.rect(40, y, pageWidth - 80, 48, "F");
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.5);
+    doc.rect(40, y, pageWidth - 80, 48, "S");
 
-      doc.setFontSize(9.5);
-      doc.setTextColor(100, 116, 139);
-      doc.setFont("Helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("Helvetica", "bold");
 
-      doc.text("PUPIL NAME:", 55, y + 18);
-      doc.text("STUDENT ID:", 55, y + 36);
+    doc.text("PUPIL NAME:", 55, y + 18);
+    doc.text("STUDENT ID:", 55, y + 36);
 
-      doc.setFont("Helvetica", "normal");
-      doc.setTextColor(30, 41, 59);
-      doc.text(pupilInfo.studentName.toUpperCase(), 140, y + 18);
-      doc.text(pupilInfo.studentID, 140, y + 36);
+    doc.setFont("Helvetica", "normal");
+    doc.setTextColor(30, 41, 59);
+    doc.text((targetPupil.studentName || targetPupil.studentID).toUpperCase(), 140, y + 18);
+    doc.text(targetPupil.studentID, 140, y + 36);
 
-      doc.setFont("Helvetica", "bold");
-      doc.setTextColor(100, 116, 139);
-      doc.text("CLASS / YEAR:", pageWidth / 2 + 30, y + 18);
-      doc.text("TERM / CYCLE:", pageWidth / 2 + 30, y + 36);
+    doc.setFont("Helvetica", "bold");
+    doc.setTextColor(100, 116, 139);
+    doc.text("CLASS / YEAR:", pageWidth / 2 + 30, y + 18);
+    doc.text("TERM / CYCLE:", pageWidth / 2 + 30, y + 36);
 
-      doc.setFont("Helvetica", "normal");
-      doc.setTextColor(30, 41, 59);
-      doc.text(`${selectedClass || "N/A"} | ${academicYear}`, pageWidth / 2 + 130, y + 18);
-      doc.text(selectedTerm, pageWidth / 2 + 130, y + 36);
+    doc.setFont("Helvetica", "normal");
+    doc.setTextColor(30, 41, 59);
+    doc.text(`${selectedClass || "N/A"} | ${academicYear}`, pageWidth / 2 + 130, y + 18);
+    doc.text(selectedTerm, pageWidth / 2 + 130, y + 36);
 
-      y += 75;
+    y += 75;
 
-      const tableData = reportRows.map((r) => [
-        r.subject,
-        r.test1,
-        r.test2,
-        r.mean,
-        r.rank,
-        getRemark(r.mean, selectedClass, false)
-      ]);
-      const pdfHeaders = [
-        "Subject Structure",
-        tests[0].split(" ")[2] || "T1",
-        tests[1].split(" ")[2] || "T2",
-        "Mean",
-        "Rank",
-        "Remark"
-      ];
+    const tableData = rows.map((r) => [
+      r.subject,
+      r.test1,
+      r.test2,
+      r.mean,
+      r.rank,
+      getRemark(r.mean, selectedClass, false)
+    ]);
+    const pdfHeaders = [
+      "Subject Structure",
+      tests[0].split(" ")[2] || "T1",
+      tests[1].split(" ")[2] || "T2",
+      "Mean",
+      "Rank",
+      "Remark"
+    ];
 
-      const classPassingThreshold = getPassingThreshold(selectedClass);
+    const classPassingThreshold = getPassingThreshold(selectedClass);
 
-      autoTable(doc, {
-        startY: y,
-        head: [pdfHeaders],
-        body: tableData,
-        theme: "striped",
-        styles: { halign: "center", fontSize: 9.5, font: "Helvetica" },
-        headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: "bold" },
-        margin: { left: 40, right: 40 },
-        columnStyles: {
-          0: { halign: "left", fontStyle: "bold", cellWidth: 150 },
-          5: { halign: "center", fontStyle: "bold", cellWidth: 80 }
-        },
-        didParseCell: (data) => {
-          const gradeColumns = [1, 2, 3];
-          const rankColumn = 4;
-          const remarkColumn = 5;
+    autoTable(doc, {
+      startY: y,
+      head: [pdfHeaders],
+      body: tableData,
+      theme: "striped",
+      styles: { halign: "center", fontSize: 9.5, font: "Helvetica" },
+      headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: "bold" },
+      margin: { left: 40, right: 40 },
+      columnStyles: {
+        0: { halign: "left", fontStyle: "bold", cellWidth: 150 },
+        5: { halign: "center", fontStyle: "bold", cellWidth: 80 }
+      },
+      didParseCell: (data) => {
+        const gradeColumns = [1, 2, 3];
+        const rankColumn = 4;
+        const remarkColumn = 5;
 
-          if (gradeColumns.includes(data.column.index) && data.cell.section === "body") {
-            const grade = Number(data.cell.text[0]);
-            if (!isNaN(grade) && data.cell.text[0] !== "") {
-              if (grade >= classPassingThreshold) {
-                data.cell.styles.textColor = [37, 99, 235];
-              } else {
-                data.cell.styles.textColor = [244, 63, 94];
-              }
-              data.cell.styles.fontStyle = "bold";
+        if (gradeColumns.includes(data.column.index) && data.cell.section === "body") {
+          const grade = Number(data.cell.text[0]);
+          if (!isNaN(grade) && data.cell.text[0] !== "") {
+            if (grade >= classPassingThreshold) {
+              data.cell.styles.textColor = [37, 99, 235];
+            } else {
+              data.cell.styles.textColor = [244, 63, 94];
             }
-          }
-
-          if (data.column.index === rankColumn && data.cell.section === "body") {
-            data.cell.styles.textColor = [244, 63, 94];
             data.cell.styles.fontStyle = "bold";
           }
+        }
 
-          if (data.column.index === remarkColumn && data.cell.section === "body") {
-            const remarkText = data.cell.text[0];
-            if (remarkText === "Excellent" || remarkText === "Very Good") {
-              data.cell.styles.textColor = [16, 185, 129];
-            } else if (remarkText === "Fail") {
-              data.cell.styles.textColor = [244, 63, 94];
-            } else {
-              data.cell.styles.textColor = [71, 85, 105];
-            }
+        if (data.column.index === rankColumn && data.cell.section === "body") {
+          data.cell.styles.textColor = [244, 63, 94];
+          data.cell.styles.fontStyle = "bold";
+        }
+
+        if (data.column.index === remarkColumn && data.cell.section === "body") {
+          const remarkText = data.cell.text[0];
+          if (remarkText === "Excellent" || remarkText === "Very Good") {
+            data.cell.styles.textColor = [16, 185, 129];
+          } else if (remarkText === "Fail") {
+            data.cell.styles.textColor = [244, 63, 94];
+          } else {
+            data.cell.styles.textColor = [71, 85, 105];
           }
-        },
-      });
-
-      let currentY = doc.lastAutoTable.finalY + 20;
-
-      doc.setFillColor(248, 250, 252);
-      doc.rect(40, currentY, pageWidth / 2 - 50, 95, "F");
-      doc.rect(40, currentY, pageWidth / 2 - 50, 95, "S");
-
-      doc.setTextColor(79, 70, 229);
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("ACADEMIC PERFORMANCE SUMMARY", 50, currentY + 18);
-
-      doc.setTextColor(30, 41, 59);
-      doc.setFont("Helvetica", "normal");
-      doc.text("Total Aggregated Marks:", 50, currentY + 38);
-      doc.text("Average Percentage:", 50, currentY + 54);
-      doc.text("Overall Class Position:", 50, currentY + 70);
-      doc.text("Academic Remark:", 50, currentY + 86);
-
-      doc.setFont("Helvetica", "bold");
-      doc.setTextColor(79, 70, 229);
-      doc.text(`${totalMarks}`, pageWidth / 2 - 45, currentY + 38, { align: "right" });
-      doc.text(`${overallPercentage}%`, pageWidth / 2 - 45, currentY + 54, { align: "right" });
-      doc.text(`${overallRank}`, pageWidth / 2 - 45, currentY + 70, { align: "right" });
-
-      const printedRemark = getRemark(overallPercentage, selectedClass, true);
-      if (printedRemark === "Excellent" || printedRemark === "Very Good") {
-        doc.setTextColor(16, 185, 129);
-      } else if (printedRemark === "Fail") {
-        doc.setTextColor(244, 63, 94);
-      } else {
-        doc.setTextColor(30, 41, 59);
-      }
-      doc.text(printedRemark, pageWidth / 2 - 45, currentY + 86, { align: "right" });
-
-      const rightBoxX = pageWidth / 2 + 10;
-      doc.setFillColor(248, 250, 252);
-      doc.rect(rightBoxX, currentY, pageWidth / 2 - 50, 95, "F");
-      doc.rect(rightBoxX, currentY, pageWidth / 2 - 50, 95, "S");
-
-      doc.setTextColor(79, 70, 229);
-      doc.setFont("Helvetica", "bold");
-      doc.text("ATTENDANCE METRICS", rightBoxX + 10, currentY + 18);
-
-      doc.setTextColor(30, 41, 59);
-      doc.setFont("Helvetica", "normal");
-      doc.text("Scheduled Days:", rightBoxX + 10, currentY + 38);
-      doc.text("Days Present:", rightBoxX + 10, currentY + 54);
-      doc.text("Days Absent:", rightBoxX + 10, currentY + 70);
-      doc.text("Days Late:", rightBoxX + 10, currentY + 86);
-
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.5);
-      doc.line(pageWidth - 90, currentY + 38, pageWidth - 50, currentY + 38);
-      doc.line(pageWidth - 90, currentY + 54, pageWidth - 50, currentY + 54);
-      doc.line(pageWidth - 90, currentY + 70, pageWidth - 50, currentY + 70);
-      doc.line(pageWidth - 90, currentY + 86, pageWidth - 50, currentY + 86);
-
-      currentY += 120;
-
-      doc.setFont("Helvetica", "bold");
-      doc.setTextColor(100, 116, 139);
-      doc.text("TEACHER & PRINCIPAL REVIEWS", 40, currentY);
-      currentY += 20;
-
-      for (let i = 0; i < 2; i++) {
-        doc.setLineWidth(0.5);
-        doc.setDrawColor(203, 213, 225);
-        doc.line(40, currentY + (i * 20), pageWidth - 40, currentY + (i * 20));
-      }
-
-      currentY += 55;
-
-      doc.setFontSize(9.5);
-      doc.setTextColor(100, 116, 139);
-      doc.setFont("Helvetica", "normal");
-      doc.text("_________________________________", pageWidth - 190, currentY);
-      doc.text("Class Teacher / Principal's Stamp", pageWidth - 190, currentY + 15);
-
-      doc.save(`${pupilInfo.studentName}_${selectedTerm}_Report.pdf`);
+        }
+      },
     });
+
+    let currentY = doc.lastAutoTable.finalY + 20;
+
+    doc.setFillColor(248, 250, 252);
+    doc.rect(40, currentY, pageWidth / 2 - 50, 95, "F");
+    doc.rect(40, currentY, pageWidth / 2 - 50, 95, "S");
+
+    doc.setTextColor(79, 70, 229);
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text("ACADEMIC PERFORMANCE SUMMARY", 50, currentY + 18);
+
+    doc.setTextColor(30, 41, 59);
+    doc.setFont("Helvetica", "normal");
+    doc.text("Total Aggregated Marks:", 50, currentY + 38);
+    doc.text("Average Percentage:", 50, currentY + 54);
+    doc.text("Overall Class Position:", 50, currentY + 70);
+    doc.text("Academic Remark:", 50, currentY + 86);
+
+    doc.setFont("Helvetica", "bold");
+    doc.setTextColor(79, 70, 229);
+    doc.text(`${marks}`, pageWidth / 2 - 45, currentY + 38, { align: "right" });
+    doc.text(`${percentage}%`, pageWidth / 2 - 45, currentY + 54, { align: "right" });
+    doc.text(`${rank}`, pageWidth / 2 - 45, currentY + 70, { align: "right" });
+
+    const printedRemark = getRemark(percentage, selectedClass, true);
+    if (printedRemark === "Excellent" || printedRemark === "Very Good") {
+      doc.setTextColor(16, 185, 129);
+    } else if (printedRemark === "Fail") {
+      doc.setTextColor(244, 63, 94);
+    } else {
+      doc.setTextColor(30, 41, 59);
+    }
+    doc.text(printedRemark, pageWidth / 2 - 45, currentY + 86, { align: "right" });
+
+    const rightBoxX = pageWidth / 2 + 10;
+    doc.setFillColor(248, 250, 252);
+    doc.rect(rightBoxX, currentY, pageWidth / 2 - 50, 95, "F");
+    doc.rect(rightBoxX, currentY, pageWidth / 2 - 50, 95, "S");
+
+    doc.setTextColor(79, 70, 229);
+    doc.setFont("Helvetica", "bold");
+    doc.text("ATTENDANCE METRICS", rightBoxX + 10, currentY + 18);
+
+    doc.setTextColor(30, 41, 59);
+    doc.setFont("Helvetica", "normal");
+    doc.text("Scheduled Days:", rightBoxX + 10, currentY + 38);
+    doc.text("Days Present:", rightBoxX + 10, currentY + 54);
+    doc.text("Days Absent:", rightBoxX + 10, currentY + 70);
+    doc.text("Days Late:", rightBoxX + 10, currentY + 86);
+
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.5);
+    doc.line(pageWidth - 90, currentY + 38, pageWidth - 50, currentY + 38);
+    doc.line(pageWidth - 90, currentY + 54, pageWidth - 50, currentY + 54);
+    doc.line(pageWidth - 90, currentY + 70, pageWidth - 50, currentY + 70);
+    doc.line(pageWidth - 90, currentY + 86, pageWidth - 50, currentY + 86);
+
+    currentY += 120;
+
+    doc.setFont("Helvetica", "bold");
+    doc.setTextColor(100, 116, 139);
+    doc.text("TEACHER & PRINCIPAL REVIEWS", 40, currentY);
+    currentY += 20;
+
+    for (let i = 0; i < 2; i++) {
+      doc.setLineWidth(0.5);
+      doc.setDrawColor(203, 213, 225);
+      doc.line(40, currentY + (i * 20), pageWidth - 40, currentY + (i * 20));
+    }
+
+    currentY += 55;
+
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("Helvetica", "normal");
+    doc.text("_________________________________", pageWidth - 190, currentY);
+    doc.text("Class Teacher / Principal's Stamp", pageWidth - 190, currentY + 15);
+
+    return doc;
+  };
+
+  // Single pupil PDF download (preserved)
+  const handlePrintPDF = async () => {
+    if (!pupilInfo) return;
+    const doc = await buildReportCardPdf(pupilInfo, pupilGradesData);
+    doc.save(`${pupilInfo.studentName}_${selectedTerm}_Report.pdf`);
+  };
+
+  // Download all pupils' report cards for selectedClass and academicYear
+  const handleDownloadAllPDFs = async () => {
+    if (!selectedClass || !academicYear || pupils.length === 0) return;
+
+    setDownloadingAll(true);
+    try {
+      for (const p of pupils) {
+        const gradesForPupil = classGradesData.filter((g) => g.pupilID === p.studentID);
+        if (gradesForPupil.length === 0) continue;
+
+        const doc = await buildReportCardPdf(p, gradesForPupil);
+        const safeName = (p.studentName || p.studentID).replace(/[\\/:*?"<>|]/g, "_");
+        doc.save(`${safeName}_${selectedClass}_${academicYear}_${selectedTerm}_Report.pdf`);
+
+        // Short pause so browser download managers handle batch files cleanly
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    } finally {
+      setDownloadingAll(false);
+    }
   };
 
   const overallRemark = getRemark(overallPercentage, selectedClass, true);
@@ -727,11 +759,21 @@ const getMaxScoreForClass = (className) => {
           </div>
         </div>
 
-        <div className="flex justify-end mt-6 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap justify-end gap-3 mt-6 border-t border-slate-100 pt-4">
+          <button
+            onClick={handleDownloadAllPDFs}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm transition-colors disabled:bg-slate-300"
+            disabled={loading || downloadingAll || pupils.length === 0 || classGradesData.length === 0}
+          >
+            {downloadingAll
+              ? `Downloading All (${pupils.length})...`
+              : `Download All (${selectedClass || "Class"} · ${academicYear || "Year"})`}
+          </button>
+
           <button
             onClick={handlePrintPDF}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm transition-colors disabled:bg-slate-300"
-            disabled={loading || reportRows.length === 0}
+            disabled={loading || downloadingAll || reportRows.length === 0}
           >
             Export Mock Report Card (PDF)
           </button>

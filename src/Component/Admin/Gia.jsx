@@ -25,8 +25,9 @@ import FeeReceipt from "../FeeReceipt.jsx/FeeReceipt";
 import FeesCostPage from "../FeeReceipt.jsx/FeesCostPage";
 import FeesDashboard from "../Dashboard/FeesDsahboard";
 import GradeADashboard from "../PupilsPage/GradeADashboard";
-import ResultDashboard from "../PupilsPage/ResultDashboard";
+import ResultDashboard from "../PupilsPage/ResultDashboardGia";
 import SubjectPage from "../SubjectPage/SubjectPage";
+import BulkDeleteGradesPage from "../TeacherAssignment/BulkDeleteGradesPage";
 import TeacherAssignmentPage from "../TeacherAssignment/TeacherAssignmentPage";
 import TeacherRegistration from "../Voters/TeacherRegistration";
 import TeacherPupilsPage from "../TeacherAssignment/TeacherPupilsPage";
@@ -173,6 +174,7 @@ const NAV_ITEMS = [
     icon: <MdBarChart />,
     children: [
       // { key: "BulkDeleteClassGrades", label: "BulkDeleteClassGrades", icon: <MdPerson /> },
+      { key: "BulkDeleteGradesPage", label: "BulkDeleteGradesPage", icon: <MdPerson /> },
       { key: "TeacherPupilsPageAdmin", label: "TeacherPupilsGrade", icon: <MdPerson /> },
       // { key: "SubGradeMatrixPage", label: "Sub Grade Sheet", icon: <MdPerson /> },
       // { key: "ClassFullTermMatrixPage", label: "Term Grade Sheet", icon: <MdPerson /> },
@@ -400,6 +402,7 @@ function AdminPanel() {
       case "AdminTheoryQuestionsViewer": return <AdminTheoryQuestionsViewer />;
       case "TestResultSheet": return <TestResultSheet />;
       case "TestResultSheetAdvance": return <TestResultSheetAdvance />;
+      case "BulkDeleteGradesPage": return <BulkDeleteGradesPage />;
      
 
 

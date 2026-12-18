@@ -25,7 +25,7 @@ import FeeReceipt from "../FeeReceipt.jsx/FeeReceipt";
 import FeesCostPage from "../FeeReceipt.jsx/FeesCostPage";
 import FeesDashboard from "../Dashboard/FeesDsahboard";
 import GradeADashboard from "../PupilsPage/GradeADashboard";
-import ResultDashboard from "../PupilsPage/ResultDashboard";
+import ResultDashboard from "../PupilsPage/ResultDashboardYahweh";
 import SubjectPage from "../SubjectPage/SubjectPage";
 import TeacherAssignmentPage from "../TeacherAssignment/TeacherAssignmentPage";
 import TeacherRegistration from "../Voters/TeacherRegistrationwahweh";
@@ -33,7 +33,7 @@ import TeacherPupilsPage from "../TeacherAssignment/TeacherPupilsPage";
 import GradeSheetPage from "../TeacherAssignment/GradeSheetPage";
 import SubGradeMatrixPage from "../TeacherAssignment/SubGradeMatrixPage";
 import ClassFullTermMatrixPage from "../TeacherAssignment/ClassFullTermMatrixPage";
-import ReportCardTermly from "../PupilsPage/ReportCardTermly";
+import ReportCardTermly from "../PupilsPage/ReportCardTermlyYahweh";
 import GeneralReportCard from "../PupilsPage/GeneralReportCard";
 import SchoolRegistration from "../CeoPanel/SchoolRegistration"
 import AdminForm from "../CeoPanel/AdminForm"

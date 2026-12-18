@@ -15,7 +15,7 @@ import { useLocation } from "react-router-dom";
 
 const TeacherAssignmentPage = () => {
   // --- Constants and State ---
-  const DELETE_PASSWORD = "1234";
+  const DELETE_PASSWORD = "1111";
   const location = useLocation();
   const schoolId = location.state?.schoolId || "N/A";
 

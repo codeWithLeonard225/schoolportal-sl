@@ -168,9 +168,9 @@ const NAV_ITEMS = [
     children: [
       // { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
       // { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
-      { key: "PupilAttendanceScanner", label: "Primary Scanner", icon: <MdPerson /> },
-      { key: "PupilAttendanceScannerClimaxSec", label: "Secondary Scanner", icon: <MdPerson /> },
-      { key: "PupilAttendanceLogs", label: "Pupil Attendance Logs", icon: <MdPerson /> },
+      // { key: "PupilAttendanceScanner", label: "Primary Scanner", icon: <MdPerson /> },
+      // { key: "PupilAttendanceScannerClimaxSec", label: "Secondary Scanner", icon: <MdPerson /> },
+      // { key: "PupilAttendanceLogs", label: "Pupil Attendance Logs", icon: <MdPerson /> },
     ],
   },
   {
@@ -180,10 +180,10 @@ const NAV_ITEMS = [
     children: [
       // { key: "TeacherIDCards", label: "Teacher IDCards", icon: <MdPerson /> },
       // { key: "StaffIDCardBackYaweh", label: "Teacher IDCards Back", icon: <MdPerson /> },
-      { key: "StaffAttendanceScanner", label: "Staff Scanner Pri", icon: <MdPerson /> },
-      { key: "StaffAttendanceScannerClimaxPSec", label: "Staff Scanner Sec", icon: <MdPerson /> },
-      { key: "StaffPayroll", label: "Staff Payrole", icon: <MdPerson /> },
-      { key: "StaffAttendanceRecords", label: "Staff Attendance Records", icon: <MdPerson /> },
+      // { key: "StaffAttendanceScanner", label: "Staff Scanner Pri", icon: <MdPerson /> },
+      // { key: "StaffAttendanceScannerClimaxPSec", label: "Staff Scanner Sec", icon: <MdPerson /> },
+      // { key: "StaffPayroll", label: "Staff Payrole", icon: <MdPerson /> },
+      // { key: "StaffAttendanceRecords", label: "Staff Attendance Records", icon: <MdPerson /> },
     ],
   },
 
