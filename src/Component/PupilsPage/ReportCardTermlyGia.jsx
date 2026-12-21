@@ -428,12 +428,9 @@ const ReportCardTermly = () => {
     } = computePupilReport(targetPupil.studentID, targetPupilGrades);
 
     const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "A4" });
-    const pupilPhotoUrl = targetPupil.userPhotoUrl || "https://via.placeholder.com/96";
+    const pupilPhotoUrl = schoolLogoUrl;
 
-    const [logo, pupilPhoto] = await Promise.all([
-      loadImage(schoolLogoUrl),
-      loadImage(pupilPhotoUrl),
-    ]);
+    const logo = await loadImage(schoolLogoUrl);
 
     let y = 35;
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -467,12 +464,12 @@ const ReportCardTermly = () => {
       doc.text(line, pageWidth / 2, y + (index * 14), { align: "center" });
     });
 
-    const rightX = pageWidth - 110;
-    if (pupilPhoto) {
-      doc.setFillColor(241, 245, 249);
-      doc.rect(rightX - 2, y - 2, 69, 69, "F");
-      doc.addImage(pupilPhoto, "JPEG", rightX, y, 65, 65);
-    }
+   const rightX = pageWidth - 110;
+if (logo) {
+  doc.setFillColor(241, 245, 249);
+  doc.rect(rightX - 2, y - 2, 69, 69, "F");
+  doc.addImage(logo, "PNG", rightX, y, 65, 65);
+}
 
     y += 80;
 
@@ -665,6 +662,28 @@ const ReportCardTermly = () => {
     doc.save(`${pupilInfo.studentName}_${selectedTerm}_Report.pdf`);
   };
 
+  const handlePrintReport = async () => {
+  if (!pupilInfo) return;
+
+  const doc = await buildReportCardPdf(pupilInfo, pupilGradesData);
+
+  const pdfBlob = doc.output("blob");
+  const pdfUrl = URL.createObjectURL(pdfBlob);
+
+  const printWindow = window.open(pdfUrl, "_blank");
+
+  if (!printWindow) {
+    URL.revokeObjectURL(pdfUrl);
+    alert("Please allow pop-ups to print the report card.");
+    return;
+  }
+
+  printWindow.onload = () => {
+    printWindow.focus();
+    printWindow.print();
+  };
+};
+
   // Download all pupils' report cards for selectedClass and academicYear
   const handleDownloadAllPDFs = async () => {
     if (!selectedClass || !academicYear || pupils.length === 0) return;
@@ -769,6 +788,14 @@ const ReportCardTermly = () => {
               ? `Downloading All (${pupils.length})...`
               : `Download All (${selectedClass || "Class"} · ${academicYear || "Year"})`}
           </button>
+
+          <button
+  onClick={handlePrintReport}
+  className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm transition-colors disabled:bg-slate-300"
+  disabled={loading || downloadingAll || reportRows.length === 0}
+>
+  Print Report Card
+</button>
 
           <button
             onClick={handlePrintPDF}

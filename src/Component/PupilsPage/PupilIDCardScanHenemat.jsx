@@ -505,7 +505,7 @@ const nameLineHeight = 15 * scale;
                         {pupil.studentName}
                     </div>
                     <div style={{ fontSize: "14px" }}><strong>ID:</strong> {pupil.studentID}</div>
-                    <div style={{ fontSize: "14px" }}><strong>Level:</strong> {pupil.class ? pupil.class.slice(0, 3) : ""}</div>
+                    <div style={{ fontSize: "14px" }}><strong>Level:</strong> {pupil.class ? pupil.class.slice(0, 13) : ""}</div>
                     <div style={{ fontSize: "14px" }}><strong>DOB:</strong> {pupil.dob}</div>
                     <div style={{ fontSize: "14px" }}><strong>Address:</strong> {pupil.addressLine1}</div>
                 </div>
