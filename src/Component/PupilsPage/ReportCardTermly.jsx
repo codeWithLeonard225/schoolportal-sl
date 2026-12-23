@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { db } from "../../../firebase";
 import { schooldb } from "../Database/SchoolsResults";
-import { getDocs, doc, collection, query, where, onSnapshot } from "firebase/firestore";
+import { getDocs, collection, query, where, onSnapshot } from "firebase/firestore";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useLocation } from "react-router-dom";
@@ -10,11 +10,19 @@ import {
   getTermScores,
   calculateSubjectRanks,
   calculateSubjectAnnualRanks,
-  calculateOverallMetrics
+  calculateOverallMetrics,
 } from "../Utilis/ResultCalculators";
 
 // Ensure you have installed these packages:
 // npm install jspdf jspdf-autotable
+
+const TERM_TESTS = {
+  "Term 1": ["Term 1 T1", "Term 1 T2"],
+  "Term 2": ["Term 2 T1", "Term 2 T2"],
+  "Term 3": ["Term 3 T1", "Term 3 T2"],
+};
+
+const normalizeClassName = (name) => (name || "").trim().toLowerCase();
 
 const ReportCardTermly = () => {
   const [academicYear, setAcademicYear] = useState("");
@@ -26,9 +34,8 @@ const ReportCardTermly = () => {
   const [classGradesData, setClassGradesData] = useState([]);
   const [pupilGradesData, setPupilGradesData] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedTerm, setSelectedTerm] = useState("Term 1"); // Start with 'Term 1' for display
+  const [selectedTerm, setSelectedTerm] = useState("Term 1");
   const location = useLocation();
-  // 🔹 Fetch Classes Cache for subjectPercentage
   const [classesCache, setClassesCache] = useState([]);
   const [totalPupilsInClass, setTotalPupilsInClass] = useState(0);
 
@@ -42,14 +49,6 @@ const ReportCardTermly = () => {
     email,
   } = location.state || {};
 
-  // 🧮 Define term-test mapping
-  const termTests = {
-    "Term 1": ["Term 1 T1", "Term 1 T2"],
-    "Term 2": ["Term 2 T1", "Term 2 T2"],
-    "Term 3": ["Term 3 T1", "Term 3 T2"],
-  };
-
-  // 📝 Dynamic Remarks Handler
   const getRemark = (average) => {
     const val = parseFloat(average);
     if (isNaN(val)) return "N/A";
@@ -60,7 +59,7 @@ const ReportCardTermly = () => {
     return "Fail";
   };
 
-  // 🔹 Fetch academic years and classes
+  // Fetch academic years and classes
   useEffect(() => {
     if (!schoolId) return;
 
@@ -72,32 +71,51 @@ const ReportCardTermly = () => {
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const data = snapshot.docs.map((doc) => doc.data());
 
-      const years = [...new Set(data.map((d) => d.academicYear))].sort().reverse();
-      const classes = [...new Set(data.map((d) => d.className.trim()))].sort();
+      const years = [...new Set(data.map((d) => d.academicYear).filter(Boolean))]
+        .sort()
+        .reverse();
+      const classes = [
+        ...new Set(data.map((d) => d.className?.trim()).filter(Boolean)),
+      ].sort();
 
       setAcademicYears(years);
       setAvailableClasses(classes);
 
-      if (years.length > 0) setAcademicYear(years[0]);
-      if (classes.length > 0 && !selectedClass) setSelectedClass(classes[0]);
+      setAcademicYear((prev) => (prev && years.includes(prev) ? prev : years[0] || ""));
+      setSelectedClass((prev) => (prev && classes.includes(prev) ? prev : classes[0] || ""));
     });
 
     return () => unsubscribe();
-  }, [schoolId, selectedClass]);
-
-  useEffect(() => {
-    if (!schoolId) return;
-    const fetchClasses = async () => {
-      const snapshot = await getDocs(query(collection(db, "Classes"), where("schoolId", "==", schoolId)));
-      const data = snapshot.docs.map(doc => doc.data());
-      setClassesCache(data);
-    };
-    fetchClasses();
   }, [schoolId]);
 
+  // Real-time Classes listener (from ClassRegistration) for numberOfSubjects
+  useEffect(() => {
+    if (!schoolId) {
+      setClassesCache([]);
+      return;
+    }
 
-  // ✅ Count total pupils in selected class and academic year
-  // Uses PupilGrades so promoted pupils remain visible in historical reports.
+    const q = query(
+      collection(db, "Classes"),
+      where("schoolId", "==", schoolId)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        setClassesCache(
+          snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+        );
+      },
+      (error) => {
+        console.error("Error listening to Classes:", error);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [schoolId]);
+
+  // Count total pupils in selected class and academic year
   useEffect(() => {
     if (!academicYear || !selectedClass || !schoolId) {
       setTotalPupilsInClass(0);
@@ -113,26 +131,17 @@ const ReportCardTermly = () => {
 
     const unsubscribe = onSnapshot(gradesRef, (snapshot) => {
       const pupilIDs = new Set();
-
       snapshot.docs.forEach((doc) => {
-        const data = doc.data();
-
-        if (data.pupilID) {
-          pupilIDs.add(data.pupilID);
-        }
+        const pupilID = doc.data().pupilID;
+        if (pupilID) pupilIDs.add(pupilID);
       });
-
       setTotalPupilsInClass(pupilIDs.size);
     });
 
     return () => unsubscribe();
   }, [academicYear, selectedClass, schoolId]);
 
-  // 🔹 Fetch pupils in class/year
-  // 🔹 Fetch pupils for selected class/year
-  // IMPORTANT:
-  // PupilGrades determines which pupils belong to the historical
-  // class/year. PupilsReg is only used to retrieve the pupil profile.
+  // Fetch pupils for selected class/year
   useEffect(() => {
     if (!academicYear || !selectedClass || !schoolId) {
       setPupils([]);
@@ -140,6 +149,7 @@ const ReportCardTermly = () => {
       return;
     }
 
+    let active = true;
     setSelectedPupil("");
 
     const gradesQuery = query(
@@ -151,69 +161,57 @@ const ReportCardTermly = () => {
 
     const unsubscribe = onSnapshot(gradesQuery, async (snapshot) => {
       try {
-        // Get unique pupil IDs from PupilGrades
         const pupilIDs = [
-          ...new Set(
-            snapshot.docs
-              .map((doc) => doc.data().pupilID)
-              .filter(Boolean)
-          )
+          ...new Set(snapshot.docs.map((doc) => doc.data().pupilID).filter(Boolean)),
         ];
 
-        const pupilProfiles = [];
+        const pupilProfiles = await Promise.all(
+          pupilIDs.map(async (studentID) => {
+            const pupilQuery = query(
+              collection(db, "PupilsReg"),
+              where("schoolId", "==", schoolId),
+              where("studentID", "==", studentID)
+            );
+            const pupilSnapshot = await getDocs(pupilQuery);
+            if (!pupilSnapshot.empty) {
+              return { ...pupilSnapshot.docs[0].data(), studentID };
+            }
+            return { studentID, studentName: `Pupil ${studentID}` };
+          })
+        );
 
-        // Get profile information from PupilsReg
-        for (const studentID of pupilIDs) {
-          const pupilQuery = query(
-            collection(db, "PupilsReg"),
-            where("schoolId", "==", schoolId),
-            where("studentID", "==", studentID)
-          );
+        if (!active) return;
 
-          const pupilSnapshot = await getDocs(pupilQuery);
-
-          if (!pupilSnapshot.empty) {
-            const pupilData = pupilSnapshot.docs[0].data();
-
-            pupilProfiles.push({
-              ...pupilData,
-              studentID
-            });
-          } else {
-            // Keep the pupil in the list even if the current
-            // PupilsReg record is unavailable.
-            pupilProfiles.push({
-              studentID,
-              studentName: `Pupil ${studentID}`
-            });
-          }
-        }
-
-        // Sort alphabetically
         pupilProfiles.sort((a, b) =>
-          (a.studentName || "").localeCompare(
-            b.studentName || ""
-          )
+          (a.studentName || "").localeCompare(b.studentName || "")
         );
 
         setPupils(pupilProfiles);
-
-        if (pupilProfiles.length > 0) {
-          setSelectedPupil(pupilProfiles[0].studentID);
-        }
+        setSelectedPupil((prev) =>
+          pupilProfiles.some((p) => p.studentID === prev)
+            ? prev
+            : pupilProfiles[0]?.studentID || ""
+        );
       } catch (error) {
         console.error("Error fetching pupil profiles:", error);
+        if (!active) return;
         setPupils([]);
         setSelectedPupil("");
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [academicYear, selectedClass, schoolId]);
 
-  // 🔹 Fetch grades for class
+  // Fetch grades for class
   useEffect(() => {
-    if (!academicYear || !selectedClass) return;
+    if (!academicYear || !selectedClass || !schoolId) {
+      setClassGradesData([]);
+      return;
+    }
     const q = query(
       collection(schooldb, "PupilGrades"),
       where("academicYear", "==", academicYear),
@@ -224,11 +222,14 @@ const ReportCardTermly = () => {
       setClassGradesData(snapshot.docs.map((doc) => doc.data()));
     });
     return () => unsubscribe();
-  }, [academicYear, selectedClass]);
+  }, [academicYear, selectedClass, schoolId]);
 
-  // 🔹 Fetch pupil grades
+  // Fetch pupil grades
   useEffect(() => {
-    if (!academicYear || !selectedClass || !selectedPupil) return;
+    if (!academicYear || !selectedClass || !selectedPupil || !schoolId) {
+      setPupilGradesData([]);
+      return;
+    }
     setLoading(true);
     const q = query(
       collection(schooldb, "PupilGrades"),
@@ -242,45 +243,52 @@ const ReportCardTermly = () => {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [academicYear, selectedClass, selectedPupil]);
+  }, [academicYear, selectedClass, selectedPupil, schoolId]);
 
-  const tests = termTests[selectedTerm];
+  const tests = TERM_TESTS[selectedTerm] || TERM_TESTS["Term 1"];
 
-  // 🔹 Memoized score statistics
+  const matchedClassInfo = useMemo(() => {
+    const targetName = normalizeClassName(selectedClass);
+    if (!targetName) return null;
+
+    return (
+      classesCache.find(
+        (c) =>
+          (!c.schoolId || !schoolId || c.schoolId === schoolId) &&
+          normalizeClassName(c.className) === targetName
+      ) ||
+      classesCache.find((c) => normalizeClassName(c.className) === targetName) ||
+      null
+    );
+  }, [classesCache, schoolId, selectedClass]);
+
   const {
-    subjects,
     reportRows,
     totalMarks,
     overallPercentage,
     overallRank,
-    annualAverage,
-    annualRank,
+    subjectDivisor,
   } = useMemo(() => {
     if (pupilGradesData.length === 0) {
       return {
-        subjects: [],
         reportRows: [],
         totalMarks: 0,
         overallPercentage: 0,
         overallRank: "—",
-        annualAverage: "0.0",
-        annualRank: "—",
+        subjectDivisor: 0,
       };
     }
 
-    const pupilIDs = [...new Set(classGradesData.map((d) => d.pupilID))];
-    const uniqueSubjects = [...new Set(classGradesData.map((d) => d.subject))].sort();
+    const pupilIDs = [...new Set(classGradesData.map((d) => d.pupilID).filter(Boolean))];
+    const uniqueSubjects = [
+      ...new Set(classGradesData.map((d) => d.subject?.trim()).filter(Boolean)),
+    ].sort();
 
-    const classInfo = classesCache.find(
-      (c) => c.schoolId === schoolId && c.className === selectedClass
-    );
-
-    const totalSubjectPercentage =
-      classInfo?.subjectPercentage || uniqueSubjects.length * 100;
-
-    //-----------------------------------------
-    // Subject Ranks
-    //-----------------------------------------
+    const parsedRegisteredCount = Number(matchedClassInfo?.numberOfSubjects);
+    const requiredSubjects =
+      Number.isFinite(parsedRegisteredCount) && parsedRegisteredCount > 0
+        ? parsedRegisteredCount
+        : null;
 
     const subjectRanks = calculateSubjectRanks(
       classGradesData,
@@ -288,33 +296,23 @@ const ReportCardTermly = () => {
       uniqueSubjects
     );
 
-    //-----------------------------------------
-    // Annual Subject Ranks
-    //-----------------------------------------
-
     const annualSubjectRanks = calculateSubjectAnnualRanks(
       classGradesData,
       pupilIDs,
       uniqueSubjects
     );
 
-    //-----------------------------------------
-    // Overall Metrics
-    //-----------------------------------------
-
+    // Pass requiredSubjects as 6th arg (subjectCountOverride)
     const metrics = calculateOverallMetrics(
       classGradesData,
       pupilIDs,
       uniqueSubjects,
       selectedPupil,
-      totalSubjectPercentage
+      "auto",
+      requiredSubjects
     );
 
-    //-----------------------------------------
-    // Build report rows
-    //-----------------------------------------
-
-    const reportRows = uniqueSubjects.map((subject) => {
+    const rows = uniqueSubjects.map((subject) => {
       const scores = getTermScores(
         classGradesData,
         selectedPupil,
@@ -327,68 +325,42 @@ const ReportCardTermly = () => {
         test1: scores.t1 ?? "",
         test2: scores.t2 ?? "",
         mean: scores.mean ?? "",
-        rank:
-          subjectRanks[`${subject}_${selectedTerm}`]?.[selectedPupil] ?? "—",
-
-        annualRank:
-          annualSubjectRanks[subject]?.[selectedPupil] ?? "—",
+        rank: subjectRanks[`${subject}_${selectedTerm}`]?.[selectedPupil] ?? "—",
+        annualRank: annualSubjectRanks[subject]?.[selectedPupil] ?? "—",
       };
     });
 
     return {
-      subjects: uniqueSubjects,
-      reportRows,
-
-      totalMarks:
-        metrics.termSummaries[selectedTerm]?.total || 0,
-
-      overallPercentage:
-        metrics.termSummaries[selectedTerm]?.percentage || 0,
-
-      overallRank:
-        metrics.termSummaries[selectedTerm]?.rank || "—",
-
-      annualAverage: metrics.annualSummary.avg,
-
-      annualRank: metrics.annualSummary.rank,
+      reportRows: rows,
+      totalMarks: metrics.termSummaries[selectedTerm]?.total || 0,
+      overallPercentage: metrics.termSummaries[selectedTerm]?.percentage || 0,
+      overallRank: metrics.termSummaries[selectedTerm]?.rank || "—",
+      subjectDivisor: requiredSubjects || uniqueSubjects.length,
     };
   }, [
     classGradesData,
     pupilGradesData,
     selectedPupil,
-    selectedClass,
     selectedTerm,
-    classesCache,
-    schoolId,
+    matchedClassInfo,
   ]);
 
   const pupilInfo = pupils.find((p) => p.studentID === selectedPupil);
 
-  // Grade styling classes
   const getGradeColor = (val) => {
     const grade = Number(val);
-
     if (isNaN(grade)) return "text-slate-700";
-
-    if (grade >= 50) {
-      return "text-blue-600 font-semibold";
-    }
-
-    if (grade <= 49) {
-      return "text-red-600 font-semibold";
-    }
-
+    if (grade >= 50) return "text-blue-600 font-semibold";
+    if (grade <= 49) return "text-red-600 font-semibold";
     return "text-slate-700";
   };
 
-  // Dynamic label background color for structural matrix column
   const getRemarkBadgeColor = (remark) => {
     if (remark === "Excellent" || remark === "Very Good") return "bg-emerald-50 text-emerald-700";
     if (remark === "Fail") return "bg-rose-50 text-rose-700";
     return "bg-slate-100 text-slate-700";
   };
 
-  // 🧾 Handle PDF Printing with layout corrections
   const handlePrintPDF = () => {
     if (!pupilInfo) return;
 
@@ -408,40 +380,35 @@ const ReportCardTermly = () => {
       let y = 35;
       const pageWidth = doc.internal.pageSize.getWidth();
 
-      // Top Primary Accents
-      doc.setFillColor(79, 70, 229); // indigo-600
+      doc.setFillColor(79, 70, 229);
       doc.rect(40, y - 5, pageWidth - 80, 4, "F");
       y += 20;
 
-      // School Name
       doc.setFont("Helvetica", "bold");
       doc.setFontSize(22);
-      doc.setTextColor(30, 41, 59); // slate-800
+      doc.setTextColor(30, 41, 59);
       doc.text(schoolName || "Unknown School", pageWidth / 2, y, { align: "center" });
       y += 15;
 
-      // Logo Left & Right
       if (logo) {
         doc.addImage(logo, "PNG", 45, y, 65, 65);
       }
 
-      // School Info block
       doc.setFont("Helvetica", "normal");
       doc.setFontSize(9);
-      doc.setTextColor(100, 116, 139); // slate-500
+      doc.setTextColor(100, 116, 139);
 
       const details = [
         schoolAddress || "Address not found",
         schoolMotto ? `"${schoolMotto}"` : null,
         schoolContact ? `Contact: ${schoolContact}` : null,
-        email ? `Email: ${email}` : null
+        email ? `Email: ${email}` : null,
       ].filter(Boolean);
 
       details.forEach((line, index) => {
-        doc.text(line, pageWidth / 2, y + (index * 14), { align: "center" });
+        doc.text(line, pageWidth / 2, y + index * 14, { align: "center" });
       });
 
-      // Photo Frame on Right
       const rightX = pageWidth - 110;
       if (pupilPhoto) {
         doc.setFillColor(241, 245, 249);
@@ -451,14 +418,12 @@ const ReportCardTermly = () => {
 
       y += 80;
 
-      // Divider line
-      doc.setDrawColor(226, 232, 240); // slate-200
+      doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(1);
       doc.line(40, y, pageWidth - 40, y);
       y += 20;
 
-      // Academic Details Header Box
-      doc.setFillColor(248, 250, 252); // slate-50
+      doc.setFillColor(248, 250, 252);
       doc.rect(40, y, pageWidth - 80, 48, "F");
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.5);
@@ -468,16 +433,14 @@ const ReportCardTermly = () => {
       doc.setTextColor(100, 116, 139);
       doc.setFont("Helvetica", "bold");
 
-      // Box Left Column
       doc.text("PUPIL NAME:", 55, y + 18);
       doc.text("STUDENT ID:", 55, y + 36);
 
       doc.setFont("Helvetica", "normal");
       doc.setTextColor(30, 41, 59);
-      doc.text(pupilInfo.studentName.toUpperCase(), 140, y + 18);
+      doc.text((pupilInfo.studentName || pupilInfo.studentID).toUpperCase(), 140, y + 18);
       doc.text(pupilInfo.studentID, 140, y + 36);
 
-      // Box Right Column
       doc.setFont("Helvetica", "bold");
       doc.setTextColor(100, 116, 139);
       doc.text("CLASS / YEAR:", pageWidth / 2 + 30, y + 18);
@@ -490,9 +453,22 @@ const ReportCardTermly = () => {
 
       y += 75;
 
-      // Grades Table Data Construction with additional Subject Remark column
-      const tableData = reportRows.map((r) => [r.subject, r.test1, r.test2, r.mean, r.rank, getRemark(r.mean)]);
-      const pdfHeaders = ["Subject Structure", tests[0].split(' ')[2] || 'T1', tests[1].split(' ')[2] || 'T2', "Mean", "Rank", "Remark"];
+      const tableData = reportRows.map((r) => [
+        r.subject,
+        r.test1,
+        r.test2,
+        r.mean,
+        r.rank,
+        getRemark(r.mean),
+      ]);
+      const pdfHeaders = [
+        "Subject Structure",
+        tests[0]?.split(" ")[2] || "T1",
+        tests[1]?.split(" ")[2] || "T2",
+        "Mean",
+        "Rank",
+        "Remark",
+      ];
 
       autoTable(doc, {
         startY: y,
@@ -504,7 +480,7 @@ const ReportCardTermly = () => {
         margin: { left: 40, right: 40 },
         columnStyles: {
           0: { halign: "left", fontStyle: "bold", cellWidth: 150 },
-          5: { halign: "center", fontStyle: "bold", cellWidth: 80 }
+          5: { halign: "center", fontStyle: "bold", cellWidth: 80 },
         },
         didParseCell: (data) => {
           const gradeColumns = [1, 2, 3];
@@ -514,12 +490,10 @@ const ReportCardTermly = () => {
           if (gradeColumns.includes(data.column.index) && data.cell.section === "body") {
             const grade = Number(data.cell.text[0]);
             if (grade >= 50) {
-              data.cell.styles.textColor = [37, 99, 235]; // blue-600
+              data.cell.styles.textColor = [37, 99, 235];
+            } else if (grade <= 49) {
+              data.cell.styles.textColor = [244, 63, 94];
             }
-            else if (grade <= 49) {
-              data.cell.styles.textColor = [244, 63, 94]; // red/rose-500
-            }
-
             data.cell.styles.fontStyle = "bold";
           }
 
@@ -543,12 +517,10 @@ const ReportCardTermly = () => {
 
       let currentY = doc.lastAutoTable.finalY + 20;
 
-      // Dual Column Layout for summary metrics & performance indices
       doc.setFillColor(248, 250, 252);
       doc.rect(40, currentY, pageWidth / 2 - 50, 95, "F");
       doc.rect(40, currentY, pageWidth / 2 - 50, 95, "S");
 
-      // Left Box details (Academic Summary)
       doc.setTextColor(79, 70, 229);
       doc.setFont("Helvetica", "bold");
       doc.setFontSize(10);
@@ -556,10 +528,10 @@ const ReportCardTermly = () => {
 
       doc.setTextColor(30, 41, 59);
       doc.setFont("Helvetica", "normal");
-      doc.text(`Total Aggregated Marks:`, 50, currentY + 38);
-      doc.text(`Average Percentage:`, 50, currentY + 54);
-      doc.text(`Overall Class Position:`, 50, currentY + 70);
-      doc.text(`Academic Remark:`, 50, currentY + 86);
+      doc.text("Total Aggregated Marks:", 50, currentY + 38);
+      doc.text("Average Percentage:", 50, currentY + 54);
+      doc.text("Overall Class Position:", 50, currentY + 70);
+      doc.text("Academic Remark:", 50, currentY + 86);
 
       doc.setFont("Helvetica", "bold");
       doc.setTextColor(79, 70, 229);
@@ -577,7 +549,6 @@ const ReportCardTermly = () => {
       }
       doc.text(printedRemark, pageWidth / 2 - 45, currentY + 86, { align: "right" });
 
-      // Right Box details (Attendance summary fields)
       const rightBoxX = pageWidth / 2 + 10;
       doc.setFillColor(248, 250, 252);
       doc.rect(rightBoxX, currentY, pageWidth / 2 - 50, 95, "F");
@@ -594,17 +565,14 @@ const ReportCardTermly = () => {
       doc.text("Days Absent:", rightBoxX + 10, currentY + 70);
       doc.text("Days Late:", rightBoxX + 10, currentY + 86);
 
-      // Drawing empty underscore placeholders for manual entry
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.5);
-      doc.line(pageWidth - 90, currentY + 38, pageWidth - 50, currentY + 38);
-      doc.line(pageWidth - 90, currentY + 54, pageWidth - 50, currentY + 54);
-      doc.line(pageWidth - 90, currentY + 70, pageWidth - 50, currentY + 70);
-      doc.line(pageWidth - 90, currentY + 86, pageWidth - 50, currentY + 86);
+      [38, 54, 70, 86].forEach((offset) => {
+        doc.line(pageWidth - 90, currentY + offset, pageWidth - 50, currentY + offset);
+      });
 
       currentY += 120;
 
-      // Mock Comments section
       doc.setFont("Helvetica", "bold");
       doc.setTextColor(100, 116, 139);
       doc.text("TEACHER & PRINCIPAL REVIEWS", 40, currentY);
@@ -613,19 +581,17 @@ const ReportCardTermly = () => {
       for (let i = 0; i < 2; i++) {
         doc.setLineWidth(0.5);
         doc.setDrawColor(203, 213, 225);
-        doc.line(40, currentY + (i * 20), pageWidth - 40, currentY + (i * 20));
+        doc.line(40, currentY + i * 20, pageWidth - 40, currentY + i * 20);
       }
 
       currentY += 55;
 
-      // Principal's Signature space
       doc.setFontSize(9.5);
       doc.setTextColor(100, 116, 139);
       doc.setFont("Helvetica", "normal");
       doc.text("_________________________________", pageWidth - 190, currentY);
       doc.text("Class Teacher / Principal's Stamp", pageWidth - 190, currentY + 15);
 
-      // Save PDF
       doc.save(`${pupilInfo.studentName}_${selectedTerm}_Report.pdf`);
     });
   };
@@ -641,14 +607,15 @@ const ReportCardTermly = () => {
 
         {/* Term Selectors */}
         <div className="flex gap-2 p-1 bg-slate-100 rounded-xl max-w-md mb-6">
-          {Object.keys(termTests).map((term) => (
+          {Object.keys(TERM_TESTS).map((term) => (
             <button
               key={term}
               onClick={() => setSelectedTerm(term)}
-              className={`flex-1 py-2 px-3 text-sm font-medium rounded-lg transition-all duration-200 ${selectedTerm === term
+              className={`flex-1 py-2 px-3 text-sm font-medium rounded-lg transition-all duration-200 ${
+                selectedTerm === term
                   ? "bg-white text-indigo-600 shadow-sm"
                   : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                }`}
+              }`}
             >
               {term}
             </button>
@@ -658,8 +625,14 @@ const ReportCardTermly = () => {
         {/* Dropdowns */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Academic Year</label>
-            <select className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" value={academicYear} onChange={(e) => setAcademicYear(e.target.value)}>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Academic Year
+            </label>
+            <select
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              value={academicYear}
+              onChange={(e) => setAcademicYear(e.target.value)}
+            >
               {academicYears.map((y) => (
                 <option key={y}>{y}</option>
               ))}
@@ -667,8 +640,14 @@ const ReportCardTermly = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Selected Class</label>
-            <select className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Selected Class
+            </label>
+            <select
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+            >
               {availableClasses.map((c) => (
                 <option key={c}>{c}</option>
               ))}
@@ -676,8 +655,14 @@ const ReportCardTermly = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Pupil Profile</label>
-            <select className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" value={selectedPupil} onChange={(e) => setSelectedPupil(e.target.value)}>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Pupil Profile
+            </label>
+            <select
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              value={selectedPupil}
+              onChange={(e) => setSelectedPupil(e.target.value)}
+            >
               {pupils.map((p) => (
                 <option key={p.studentID} value={p.studentID}>
                   {p.studentName}
@@ -695,15 +680,12 @@ const ReportCardTermly = () => {
           >
             Export Mock Report Card (PDF)
           </button>
-
-          
         </div>
       </div>
 
       {/* Actual Mock Report Card View Interface */}
       {pupilInfo && (
         <div className="bg-white rounded-2xl shadow-md border border-slate-200/80 p-6 md:p-10 relative overflow-hidden">
-          {/* Top colored aesthetic bar */}
           <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600"></div>
 
           {/* Report Card Brand Header */}
@@ -712,12 +694,20 @@ const ReportCardTermly = () => {
               {schoolLogoUrl ? (
                 <img src={schoolLogoUrl} alt="Logo" className="w-16 h-16 object-contain" />
               ) : (
-                <div className="w-16 h-16 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 text-xs">No Logo</div>
+                <div className="w-16 h-16 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 text-xs">
+                  No Logo
+                </div>
               )}
               <div>
-                <h3 className="text-2xl font-bold text-slate-800">{schoolName || "Unknown Institution"}</h3>
-                <p className="text-sm text-slate-500 mt-0.5">{schoolAddress || "Academic Address"}</p>
-                {schoolMotto && <p className="text-xs italic text-slate-400 mt-1">"{schoolMotto}"</p>}
+                <h3 className="text-2xl font-bold text-slate-800">
+                  {schoolName || "Unknown Institution"}
+                </h3>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  {schoolAddress || "Academic Address"}
+                </p>
+                {schoolMotto && (
+                  <p className="text-xs italic text-slate-400 mt-1">"{schoolMotto}"</p>
+                )}
               </div>
             </div>
 
@@ -739,7 +729,9 @@ const ReportCardTermly = () => {
                 </div>
               )}
               <div>
-                <p className="text-xs uppercase tracking-wider font-semibold text-slate-400">Cardholder</p>
+                <p className="text-xs uppercase tracking-wider font-semibold text-slate-400">
+                  Cardholder
+                </p>
                 <p className="text-sm font-bold text-slate-800">{pupilInfo.studentName}</p>
                 <p className="text-xs text-slate-500">ID: {pupilInfo.studentID}</p>
               </div>
@@ -747,43 +739,64 @@ const ReportCardTermly = () => {
           </div>
 
           {/* Academic Profile Board */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50/50 p-4 rounded-xl border border-slate-100 mb-8">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 bg-slate-50/50 p-4 rounded-xl border border-slate-100 mb-8">
             <div>
               <span className="block text-[10px] font-bold text-slate-400 uppercase">
                 Class Stream
               </span>
-
               <span className="text-sm font-semibold text-slate-700">
                 {selectedClass || "N/A"}
               </span>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-slate-400 uppercase">Class Demographics</span>
-              <span className="text-sm font-semibold text-slate-700">{totalPupilsInClass} Pupils</span>
+              <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                Class Demographics
+              </span>
+              <span className="text-sm font-semibold text-slate-700">
+                {totalPupilsInClass} Pupils
+              </span>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-slate-400 uppercase">Calendar Block</span>
+              <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                Registered Subjects
+              </span>
+              <span className="text-sm font-semibold text-slate-700">
+                {matchedClassInfo?.numberOfSubjects
+                  ? `${matchedClassInfo.numberOfSubjects} (ClassReg)`
+                  : `${subjectDivisor} (Fallback)`}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                Calendar Block
+              </span>
               <span className="text-sm font-semibold text-slate-700">{academicYear}</span>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-slate-400 uppercase">Assessment Term</span>
+              <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                Assessment Term
+              </span>
               <span className="text-sm font-semibold text-indigo-600">{selectedTerm}</span>
             </div>
           </div>
 
           {/* Main Grade Matrix */}
           {loading ? (
-            <div className="text-center text-indigo-600 font-medium py-12">Fetching grade data registry...</div>
+            <div className="text-center text-indigo-600 font-medium py-12">
+              Fetching grade data registry...
+            </div>
           ) : reportRows.length > 0 ? (
             <div>
               <div className="overflow-x-auto border border-slate-200 rounded-xl mb-6 shadow-sm">
                 <table className="min-w-full text-sm text-center border-collapse">
                   <thead className="bg-slate-800 text-white">
                     <tr>
-                      <th className="px-6 py-3 text-left font-medium tracking-wider">Subject Detail</th>
+                      <th className="px-6 py-3 text-left font-medium tracking-wider">
+                        Subject Detail
+                      </th>
                       {tests.map((t) => (
                         <th key={t} className="px-6 py-3 font-medium tracking-wider">
-                          {t.split(' ').pop()}
+                          {t.split(" ").pop()}
                         </th>
                       ))}
                       <th className="px-6 py-3 font-medium tracking-wider">Mean</th>
@@ -796,13 +809,25 @@ const ReportCardTermly = () => {
                       const subjectRemark = getRemark(row.mean);
                       return (
                         <tr key={idx} className="hover:bg-slate-50/50 transition">
-                          <td className="text-left px-6 py-3.5 font-semibold text-slate-700">{row.subject}</td>
-                          <td className={`px-6 py-3.5 ${getGradeColor(row.test1)}`}>{row.test1}</td>
-                          <td className={`px-6 py-3.5 ${getGradeColor(row.test2)}`}>{row.test2}</td>
-                          <td className={`px-6 py-3.5 font-bold ${getGradeColor(row.mean)}`}>{row.mean}</td>
+                          <td className="text-left px-6 py-3.5 font-semibold text-slate-700">
+                            {row.subject}
+                          </td>
+                          <td className={`px-6 py-3.5 ${getGradeColor(row.test1)}`}>
+                            {row.test1}
+                          </td>
+                          <td className={`px-6 py-3.5 ${getGradeColor(row.test2)}`}>
+                            {row.test2}
+                          </td>
+                          <td className={`px-6 py-3.5 font-bold ${getGradeColor(row.mean)}`}>
+                            {row.mean}
+                          </td>
                           <td className="px-6 py-3.5 font-bold text-rose-500">{row.rank}</td>
                           <td className="px-6 py-3.5 font-medium">
-                            <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${getRemarkBadgeColor(subjectRemark)}`}>
+                            <span
+                              className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${getRemarkBadgeColor(
+                                subjectRemark
+                              )}`}
+                            >
                               {subjectRemark}
                             </span>
                           </td>
@@ -817,7 +842,9 @@ const ReportCardTermly = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
                 {/* Academic Scores Summary Column */}
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
-                  <h4 className="text-xs font-bold text-indigo-600 tracking-wider uppercase mb-3">Academic Index Records</h4>
+                  <h4 className="text-xs font-bold text-indigo-600 tracking-wider uppercase mb-3">
+                    Academic Index Records
+                  </h4>
                   <div className="space-y-2.5">
                     <div className="flex justify-between items-center text-sm border-b border-slate-200/60 pb-2">
                       <span className="text-slate-500">Cumulative Weighted Total:</span>
@@ -829,11 +856,17 @@ const ReportCardTermly = () => {
                     </div>
                     <div className="flex justify-between items-center text-sm border-b border-slate-200/60 pb-2">
                       <span className="text-slate-500">Class Standing Position:</span>
-                      <span className="font-extrabold text-indigo-600 text-base">{overallRank}</span>
+                      <span className="font-extrabold text-indigo-600 text-base">
+                        {overallRank}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center text-sm pt-0.5">
                       <span className="text-slate-500">Academic Remark:</span>
-                      <span className={`font-bold uppercase tracking-wide text-xs px-2.5 py-0.5 rounded-full ${getRemarkBadgeColor(getRemark(overallPercentage))}`}>
+                      <span
+                        className={`font-bold uppercase tracking-wide text-xs px-2.5 py-0.5 rounded-full ${getRemarkBadgeColor(
+                          getRemark(overallPercentage)
+                        )}`}
+                      >
                         {getRemark(overallPercentage)}
                       </span>
                     </div>
@@ -842,7 +875,9 @@ const ReportCardTermly = () => {
 
                 {/* Simulated Attendance Fields */}
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
-                  <h4 className="text-xs font-bold text-slate-500 tracking-wider uppercase mb-3">Institutional Attendance Tracker</h4>
+                  <h4 className="text-xs font-bold text-slate-500 tracking-wider uppercase mb-3">
+                    Institutional Attendance Tracker
+                  </h4>
                   <div className="space-y-2.5">
                     <div className="flex justify-between items-center text-sm border-b border-slate-200/60 pb-2">
                       <span className="text-slate-500">Active Days Prescheduled:</span>
@@ -852,7 +887,7 @@ const ReportCardTermly = () => {
                       <span className="text-slate-500">Days Present:</span>
                       <span className="text-slate-400 italic font-mono text-xs">[Write-in Box]</span>
                     </div>
-                    <div className="flex justify-between items-center text-sm">
+                    <div className="flex justify-between items-center text-sm border-b border-slate-200/60 pb-2">
                       <span className="text-slate-500">Absences Marked:</span>
                       <span className="text-slate-400 italic font-mono text-xs">[Write-in Box]</span>
                     </div>

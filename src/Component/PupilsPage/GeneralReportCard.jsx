@@ -1,761 +1,926 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { db } from "../../../firebase";
 import { schooldb } from "../Database/SchoolsResults";
-import { getDocs, doc, collection, query, where, onSnapshot } from "firebase/firestore";
+import { getDocs, collection, query, where, onSnapshot } from "firebase/firestore";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useLocation } from "react-router-dom";
 import {
-    getTermScores,
-    calculateAnnualMean,
-    calculateSubjectRanks,
-    calculateSubjectAnnualRanks,
-    calculateOverallMetrics
+  getTermScores,
+  calculateAnnualMean,
+  calculateSubjectRanks,
+  calculateSubjectAnnualRanks,
+  calculateOverallMetrics,
 } from "../Utilis/ResultCalculators";
 
-
+const normalizeClassName = (name) => (name || "").trim().toLowerCase();
 
 const getGradeColor = (score) => {
-    const num = parseFloat(score);
-    if (isNaN(num)) return "text-slate-600";
-    return num < 50 ? "text-rose-600 font-bold" : "text-blue-600 font-bold";
+  const num = parseFloat(score);
+  if (isNaN(num)) return "text-slate-600";
+  return num < 50 ? "text-rose-600 font-bold" : "text-blue-600 font-bold";
 };
 
 // Helper to determine Remarks based on the Annual Overall Mean
 const getRemark = (average) => {
-    const val = parseFloat(average);
-    if (isNaN(val)) return "N/A";
-    if (val >= 70) return "Excellent";
-    if (val >= 60) return "Very Good";
-    if (val >= 50) return "Credit";
-    if (val >= 40) return "Pass";
-    return "Fail";
+  const val = parseFloat(average);
+  if (isNaN(val)) return "N/A";
+  if (val >= 70) return "Excellent";
+  if (val >= 60) return "Very Good";
+  if (val >= 50) return "Credit";
+  if (val >= 40) return "Pass";
+  return "Fail";
 };
 
 const GeneralReportCard = () => {
-    const [academicYear, setAcademicYear] = useState("");
-    const [academicYears, setAcademicYears] = useState([]);
-    const [selectedClass, setSelectedClass] = useState("");
-    const [availableClasses, setAvailableClasses] = useState([]);
-    const [selectedPupil, setSelectedPupil] = useState("");
-    const [pupils, setPupils] = useState([]);
-    const [classGradesData, setClassGradesData] = useState([]);
-    const [pupilGradesData, setPupilGradesData] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const location = useLocation();
-    const [totalPupilsInClass, setTotalPupilsInClass] = useState(0);
-    const [calculationMode, setCalculationMode] = useState("auto");
-    const [classInfo, setClassInfo] = useState(null);
-    const {
-        schoolId,
-        schoolName,
-        schoolLogoUrl,
-        schoolAddress,
-        schoolMotto,
-        schoolContact,
-        email,
-    } = location.state || {};
+  const [academicYear, setAcademicYear] = useState("");
+  const [academicYears, setAcademicYears] = useState([]);
+  const [selectedClass, setSelectedClass] = useState("");
+  const [availableClasses, setAvailableClasses] = useState([]);
+  const [selectedPupil, setSelectedPupil] = useState("");
+  const [pupils, setPupils] = useState([]);
+  const [classGradesData, setClassGradesData] = useState([]);
+  const [pupilGradesData, setPupilGradesData] = useState([]);
+  const [classesCache, setClassesCache] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const location = useLocation();
+  const [totalPupilsInClass, setTotalPupilsInClass] = useState(0);
+  const [calculationMode, setCalculationMode] = useState("auto");
 
-    // 🔹 Fetch Academic Years & Classes
-    useEffect(() => {
-        if (!schoolId) return;
+  const {
+    schoolId,
+    schoolName,
+    schoolLogoUrl,
+    schoolAddress,
+    schoolMotto,
+    schoolContact,
+    email,
+  } = location.state || {};
 
-        const q = query(
-            collection(schooldb, "PupilGrades"),
-            where("schoolId", "==", schoolId)
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map((doc) => doc.data());
-
-            const years = [...new Set(data.map((d) => d.academicYear))].sort().reverse();
-            const classes = [...new Set(data.map((d) => d.className.trim()))].sort();
-
-            setAcademicYears(years);
-            setAvailableClasses(classes);
-
-            if (years.length > 0) setAcademicYear(years[0]);
-            if (classes.length > 0 && !selectedClass) setSelectedClass(classes[0]);
-        });
-
-        return () => unsubscribe();
-    }, [schoolId, selectedClass]);
-
-    // 🔹 Fetch Class Settings (numberOfSubjects)
-    useEffect(() => {
-        if (!selectedClass || !schoolId) return;
-
-        const q = query(
-            collection(db, "Classes"),
-            where("className", "==", selectedClass),
-            where("schoolId", "==", schoolId)
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            if (!snapshot.empty) {
-                setClassInfo(snapshot.docs[0].data());
-            } else {
-                setClassInfo(null);
-            }
-        });
-
-        return () => unsubscribe();
-
-    }, [selectedClass, schoolId]);
-
-    // 🔹 Count total pupils in class
- // 🔹 Count unique historical pupils in class
-useEffect(() => {
-    if (!academicYear || !selectedClass || !schoolId) {
-        setTotalPupilsInClass(0);
-        return;
-    }
+  // 🔹 Fetch Academic Years & Classes
+  useEffect(() => {
+    if (!schoolId) return;
 
     const q = query(
-        collection(schooldb, "PupilGrades"),
-        where("academicYear", "==", academicYear),
-        where("schoolId", "==", schoolId),
-        where("className", "==", selectedClass)
+      collection(schooldb, "PupilGrades"),
+      where("schoolId", "==", schoolId)
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const pupilIDs = [
-            ...new Set(
-                snapshot.docs
-                    .map(doc => doc.data().pupilID)
-                    .filter(Boolean)
-            )
-        ];
+      const data = snapshot.docs.map((doc) => doc.data());
 
-        setTotalPupilsInClass(pupilIDs.length);
+      const years = [...new Set(data.map((d) => d.academicYear).filter(Boolean))]
+        .sort()
+        .reverse();
+      const classes = [
+        ...new Set(data.map((d) => d.className?.trim()).filter(Boolean)),
+      ].sort();
+
+      setAcademicYears(years);
+      setAvailableClasses(classes);
+
+      setAcademicYear((prev) =>
+        prev && years.includes(prev) ? prev : years[0] || ""
+      );
+      setSelectedClass((prev) =>
+        prev && classes.includes(prev) ? prev : classes[0] || ""
+      );
     });
 
     return () => unsubscribe();
-}, [academicYear, selectedClass, schoolId]);
+  }, [schoolId]);
 
-    // 🔹 Fetch Pupils
-   // 🔹 Fetch Historical Pupils
-useEffect(() => {
-    if (!academicYear || !selectedClass || !schoolId) {
-        setPupils([]);
-        setSelectedPupil("");
-        return;
+  // 🔹 Real-time Classes listener (from ClassRegistration) for numberOfSubjects
+  useEffect(() => {
+    if (!schoolId) {
+      setClassesCache([]);
+      return;
     }
 
+    const q = query(collection(db, "Classes"), where("schoolId", "==", schoolId));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        setClassesCache(
+          snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+        );
+      },
+      (error) => {
+        console.error("Error listening to Classes:", error);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [schoolId]);
+
+  const classInfo = useMemo(() => {
+    const targetName = normalizeClassName(selectedClass);
+    if (!targetName) return null;
+
+    return (
+      classesCache.find(
+        (c) =>
+          (!c.schoolId || !schoolId || c.schoolId === schoolId) &&
+          normalizeClassName(c.className) === targetName
+      ) ||
+      classesCache.find((c) => normalizeClassName(c.className) === targetName) ||
+      null
+    );
+  }, [classesCache, schoolId, selectedClass]);
+
+  // 🔹 Count unique historical pupils in class
+  useEffect(() => {
+    if (!academicYear || !selectedClass || !schoolId) {
+      setTotalPupilsInClass(0);
+      return;
+    }
+
+    const q = query(
+      collection(schooldb, "PupilGrades"),
+      where("academicYear", "==", academicYear),
+      where("schoolId", "==", schoolId),
+      where("className", "==", selectedClass)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const pupilIDs = [
+        ...new Set(
+          snapshot.docs.map((doc) => doc.data().pupilID).filter(Boolean)
+        ),
+      ];
+
+      setTotalPupilsInClass(pupilIDs.length);
+    });
+
+    return () => unsubscribe();
+  }, [academicYear, selectedClass, schoolId]);
+
+  // 🔹 Fetch Historical Pupils
+  useEffect(() => {
+    if (!academicYear || !selectedClass || !schoolId) {
+      setPupils([]);
+      setSelectedPupil("");
+      return;
+    }
+
+    let isCancelled = false;
+
     const gradesQuery = query(
-        collection(schooldb, "PupilGrades"),
-        where("schoolId", "==", schoolId),
-        where("academicYear", "==", academicYear),
-        where("className", "==", selectedClass)
+      collection(schooldb, "PupilGrades"),
+      where("schoolId", "==", schoolId),
+      where("academicYear", "==", academicYear),
+      where("className", "==", selectedClass)
     );
 
     const unsubscribe = onSnapshot(gradesQuery, async (snapshot) => {
+      const pupilIDs = [
+        ...new Set(
+          snapshot.docs.map((doc) => doc.data().pupilID).filter(Boolean)
+        ),
+      ];
 
-        // Get unique historical pupil IDs
-        const pupilIDs = [
-            ...new Set(
-                snapshot.docs
-                    .map(doc => doc.data().pupilID)
-                    .filter(Boolean)
-            )
-        ];
-
-        if (pupilIDs.length === 0) {
-            setPupils([]);
-            setSelectedPupil("");
-            return;
+      if (pupilIDs.length === 0) {
+        if (!isCancelled) {
+          setPupils([]);
+          setSelectedPupil("");
         }
+        return;
+      }
 
-        // Get current pupil profiles
-        const profilesQuery = query(
-            collection(db, "PupilsReg"),
-            where("schoolId", "==", schoolId)
+      const profilesQuery = query(
+        collection(db, "PupilsReg"),
+        where("schoolId", "==", schoolId)
+      );
+
+      const profileSnapshot = await getDocs(profilesQuery);
+      if (isCancelled) return;
+
+      const profiles = profileSnapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+
+      const historicalPupils = pupilIDs.map((pupilID) => {
+        const profile = profiles.find((p) => p.studentID === pupilID);
+        return (
+          profile || {
+            studentID: pupilID,
+            studentName: `Pupil ${pupilID}`,
+          }
         );
+      });
 
-        const profileSnapshot = await getDocs(profilesQuery);
+      historicalPupils.sort((a, b) =>
+        (a.studentName || "").localeCompare(b.studentName || "")
+      );
 
-        const profiles = profileSnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        }));
+      setPupils(historicalPupils);
+      setSelectedPupil((prev) =>
+        historicalPupils.some((p) => p.studentID === prev)
+          ? prev
+          : historicalPupils[0]?.studentID || ""
+      );
+    });
 
-        // Match historical pupil IDs with profiles
-        const historicalPupils = pupilIDs.map((pupilID) => {
-            const profile = profiles.find(
-                p => p.studentID === pupilID
-            );
+    return () => {
+      isCancelled = true;
+      unsubscribe();
+    };
+  }, [academicYear, selectedClass, schoolId]);
 
-            return profile || {
-                studentID: pupilID,
-                studentName: `Pupil ${pupilID}`
-            };
-        });
+  // 🔹 Fetch ALL grades for the class to dynamically generate ranks
+  useEffect(() => {
+    if (!academicYear || !selectedClass || !schoolId) {
+      setClassGradesData([]);
+      return;
+    }
 
-        historicalPupils.sort((a, b) =>
-            (a.studentName || "").localeCompare(
-                b.studentName || ""
-            )
-        );
+    const q = query(
+      collection(schooldb, "PupilGrades"),
+      where("academicYear", "==", academicYear),
+      where("schoolId", "==", schoolId),
+      where("className", "==", selectedClass)
+    );
 
-        setPupils(historicalPupils);
-
-        // Keep selected pupil if still available
-        setSelectedPupil(prev => {
-            const exists = historicalPupils.some(
-                p => p.studentID === prev
-            );
-
-            return exists
-                ? prev
-                : historicalPupils[0]?.studentID || "";
-        });
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setClassGradesData(snapshot.docs.map((doc) => doc.data()));
     });
 
     return () => unsubscribe();
+  }, [academicYear, selectedClass, schoolId]);
 
-}, [academicYear, selectedClass, schoolId]);
+  // 🔹 Fetch grades for selected pupil
+  useEffect(() => {
+    if (!academicYear || !selectedClass || !selectedPupil || !schoolId) {
+      setPupilGradesData([]);
+      setLoading(false);
+      return;
+    }
 
-    // 🔹 Fetch ALL grades for the class to dynamically generate ranks
-    useEffect(() => {
-        if (!academicYear || !selectedClass) return;
-        const q = query(
-            collection(schooldb, "PupilGrades"),
-            where("academicYear", "==", academicYear),
-            where("schoolId", "==", schoolId),
-            where("className", "==", selectedClass)
+    setLoading(true);
+    const q = query(
+      collection(schooldb, "PupilGrades"),
+      where("academicYear", "==", academicYear),
+      where("schoolId", "==", schoolId),
+      where("className", "==", selectedClass),
+      where("pupilID", "==", selectedPupil)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setPupilGradesData(snapshot.docs.map((doc) => doc.data()));
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [academicYear, selectedClass, selectedPupil, schoolId]);
+
+  const pupilInfo = pupils.find((p) => p.studentID === selectedPupil);
+
+  // 🧮 Process All Three Terms with Subject Ranks and Dynamic Term Summary Metrics
+  const reportCardData = useMemo(() => {
+    if (pupilGradesData.length === 0 || classGradesData.length === 0) {
+      return {
+        reportRows: [],
+        termSummaries: { "Term 1": null, "Term 2": null, "Term 3": null },
+        annualSummary: { avg: "0.0", rank: "—" },
+        annualTotal: 0,
+        subjectDivisor: 0,
+      };
+    }
+
+    const normalizedClassGrades = classGradesData.map((d) => ({
+      ...d,
+      subject: (d.subject || "").trim(),
+    }));
+    const normalizedPupilGrades = pupilGradesData.map((d) => ({
+      ...d,
+      subject: (d.subject || "").trim(),
+    }));
+
+    const uniqueSubjects = [
+      ...new Set(normalizedClassGrades.map((d) => d.subject).filter(Boolean)),
+    ].sort();
+    const pupilIDs = [
+      ...new Set(normalizedClassGrades.map((d) => d.pupilID).filter(Boolean)),
+    ];
+
+    const parsedRegisteredCount = Number(classInfo?.numberOfSubjects);
+    const requiredSubjects =
+      Number.isFinite(parsedRegisteredCount) && parsedRegisteredCount > 0
+        ? parsedRegisteredCount
+        : null;
+    const subjectDivisor = requiredSubjects || uniqueSubjects.length;
+
+    const subjectTermRanks = calculateSubjectRanks(
+      normalizedClassGrades,
+      pupilIDs,
+      uniqueSubjects
+    );
+    const subjectAnnualRanks = calculateSubjectAnnualRanks(
+      normalizedClassGrades,
+      pupilIDs,
+      uniqueSubjects,
+      calculationMode
+    );
+
+    const metrics = calculateOverallMetrics(
+      normalizedClassGrades,
+      pupilIDs,
+      uniqueSubjects,
+      selectedPupil,
+      calculationMode,
+      requiredSubjects
+    );
+
+    const reportRows = uniqueSubjects
+      .map((subj) => {
+        const t1Data = getTermScores(
+          normalizedPupilGrades,
+          selectedPupil,
+          subj,
+          "Term 1"
         );
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            setClassGradesData(snapshot.docs.map((doc) => doc.data()));
-        });
-        return () => unsubscribe();
-    }, [academicYear, selectedClass]);
-
-    // 🔹 Fetch grades for selected pupil
-    useEffect(() => {
-        if (!academicYear || !selectedClass || !selectedPupil) return;
-        setLoading(true);
-        const q = query(
-            collection(schooldb, "PupilGrades"),
-            where("academicYear", "==", academicYear),
-            where("schoolId", "==", schoolId),
-            where("className", "==", selectedClass),
-            where("pupilID", "==", selectedPupil)
+        const t2Data = getTermScores(
+          normalizedPupilGrades,
+          selectedPupil,
+          subj,
+          "Term 2"
         );
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            setPupilGradesData(snapshot.docs.map((doc) => doc.data()));
-            setLoading(false);
-        });
-        return () => unsubscribe();
-    }, [academicYear, selectedClass, selectedPupil]);
-
-    const pupilInfo = pupils.find((p) => p.studentID === selectedPupil);
-
-    // 🧮 Process All Three Terms with Subject Ranks and Dynamic Term Summary Metrics
-    const reportCardData = useMemo(() => {
-        if (pupilGradesData.length === 0) {
-            return {
-                reportRows: [],
-                termSummaries: { "Term 1": null, "Term 2": null, "Term 3": null },
-                annualSummary: { avg: "0.0", rank: "—" }
-            };
-        }
-
-        const uniqueSubjects = [...new Set(classGradesData.map((d) => d.subject))].sort();
-        const pupilIDs = [...new Set(classGradesData.map((d) => d.pupilID))];
-
-        // Compute ranks using shared utils engine
-        const subjectTermRanks = calculateSubjectRanks(classGradesData, pupilIDs, uniqueSubjects);
-        const subjectAnnualRanks = calculateSubjectAnnualRanks(classGradesData, pupilIDs, uniqueSubjects, calculationMode);
-
-        // Compute total metrics using shared utils engine
-        const totalNumberOfSubjects = Number(
-            classInfo?.numberOfSubjects || uniqueSubjects.length
+        const t3Data = getTermScores(
+          normalizedPupilGrades,
+          selectedPupil,
+          subj,
+          "Term 3"
         );
 
+        const t1Rank = subjectTermRanks[`${subj}_Term 1`]?.[selectedPupil] || "—";
+        const t2Rank = subjectTermRanks[`${subj}_Term 2`]?.[selectedPupil] || "—";
+        const t3Rank = subjectTermRanks[`${subj}_Term 3`]?.[selectedPupil] || "—";
 
-        const { termSummaries, annualSummary } = calculateOverallMetrics(
-    classGradesData,
-    pupilIDs,
-    uniqueSubjects,
-    selectedPupil,
-    calculationMode
-);
-
-        const reportRows = uniqueSubjects.map((subj) => {
-            const t1Data = getTermScores(pupilGradesData, selectedPupil, subj, "Term 1");
-            const t2Data = getTermScores(pupilGradesData, selectedPupil, subj, "Term 2");
-            const t3Data = getTermScores(pupilGradesData, selectedPupil, subj, "Term 3");
-
-            const t1Rank = subjectTermRanks[`${subj}_Term 1`]?.[selectedPupil] || "—";
-            const t2Rank = subjectTermRanks[`${subj}_Term 2`]?.[selectedPupil] || "—";
-            const t3Rank = subjectTermRanks[`${subj}_Term 3`]?.[selectedPupil] || "—";
-
-            const subjectAnnualAverage = calculateAnnualMean(
-                t1Data.rawMean,
-                t2Data.rawMean,
-                t3Data.rawMean,
-                calculationMode
-            );
-
-
-
-
-            const annualRank = subjectAnnualRanks[subj]?.[selectedPupil] || "—";
-
-            return {
-                subject: subj,
-                t1: {
-                    t1: t1Data.t1 !== null ? t1Data.t1 : "—",
-                    t2: t1Data.t2 !== null ? t1Data.t2 : "—",
-                    mean: t1Data.mean !== null ? t1Data.mean : "—",
-                    rank: t1Rank
-                },
-                t2: {
-                    t1: t2Data.t1 !== null ? t2Data.t1 : "—",
-                    t2: t2Data.t2 !== null ? t2Data.t2 : "—",
-                    mean: t2Data.mean !== null ? t2Data.mean : "—",
-                    rank: t2Rank
-                },
-                t3: {
-                    t1: t3Data.t1 !== null ? t3Data.t1 : "—",
-                    t2: t3Data.t2 !== null ? t3Data.t2 : "—",
-                    mean: t3Data.mean !== null ? t3Data.mean : "—",
-                    rank: t3Rank
-                },
-                annualAverage:
-                    subjectAnnualAverage !== null
-                        ? Math.round(subjectAnnualAverage)
-                        : "—",
-                annualRank: annualRank
-            };
-        }).filter(row =>
-            row.t1.mean !== "—" || row.t2.mean !== "—" || row.t3.mean !== "—"
+        const subjectAnnualAverage = calculateAnnualMean(
+          t1Data.rawMean,
+          t2Data.rawMean,
+          t3Data.rawMean,
+          calculationMode
         );
-        const annualTotal = reportRows.reduce((sum, row) => {
-            return sum + (Number(row.annualAverage) || 0);
-        }, 0);
 
+        const annualRank = subjectAnnualRanks[subj]?.[selectedPupil] || "—";
 
         return {
-            reportRows,
-            termSummaries,
-            annualSummary,
-            annualTotal
+          subject: subj,
+          t1: {
+            t1: t1Data.t1 !== null ? t1Data.t1 : "—",
+            t2: t1Data.t2 !== null ? t1Data.t2 : "—",
+            mean: t1Data.mean !== null ? t1Data.mean : "—",
+            rank: t1Rank,
+          },
+          t2: {
+            t1: t2Data.t1 !== null ? t2Data.t1 : "—",
+            t2: t2Data.t2 !== null ? t2Data.t2 : "—",
+            mean: t2Data.mean !== null ? t2Data.mean : "—",
+            rank: t2Rank,
+          },
+          t3: {
+            t1: t3Data.t1 !== null ? t3Data.t1 : "—",
+            t2: t3Data.t2 !== null ? t3Data.t2 : "—",
+            mean: t3Data.mean !== null ? t3Data.mean : "—",
+            rank: t3Rank,
+          },
+          annualAverage:
+            subjectAnnualAverage !== null
+              ? Math.round(subjectAnnualAverage)
+              : "—",
+          annualRank,
         };
-    }, [pupilGradesData, classGradesData, selectedPupil, calculationMode]);
-    const formatDOB = (dob) => {
-        if (!dob) return "N/A";
+      })
+      .filter(
+        (row) =>
+          row.t1.mean !== "—" || row.t2.mean !== "—" || row.t3.mean !== "—"
+      );
 
-        let date;
+    const annualTotal = reportRows.reduce(
+      (sum, row) => sum + (Number(row.annualAverage) || 0),
+      0
+    );
 
-        // Firestore Timestamp
-        if (dob?.toDate) {
-            date = dob.toDate();
-        }
-        // JavaScript Date
-        else if (dob instanceof Date) {
-            date = dob;
-        }
-        // String
-        else {
-            date = new Date(dob);
-        }
+    const rawAnnualSummary = metrics?.annualSummary || {};
+    const computedAnnualAvg =
+      subjectDivisor > 0
+        ? (annualTotal / subjectDivisor).toFixed(1)
+        : rawAnnualSummary.avg ?? "0.0";
 
-        if (isNaN(date.getTime())) return "N/A";
-
-        return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+    const normalizedTermSummaries = {
+      "Term 1": metrics?.termSummaries?.["Term 1"] || null,
+      "Term 2": metrics?.termSummaries?.["Term 2"] || null,
+      "Term 3": metrics?.termSummaries?.["Term 3"] || null,
     };
-    // 🧾 Generate Professional Three-Term PDF with Custom Prints
-    const handlePrintPDF = () => {
-        if (!pupilInfo) return;
 
-        const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "A4" });
-        const pupilPhotoUrl = pupilInfo.userPhotoUrl || "https://via.placeholder.com/96";
-        const formattedDOB = formatDOB(pupilInfo.dob);
-
-        const loadImage = (url) =>
-            new Promise((resolve) => {
-                const img = new Image();
-                img.src = url;
-                img.crossOrigin = "anonymous";
-                img.onload = () => resolve(img);
-                img.onerror = () => resolve(null);
-            });
-
-        Promise.all([loadImage(schoolLogoUrl), loadImage(pupilPhotoUrl)]).then(([logo, pupilPhoto]) => {
-            let y = 30;
-            const pageWidth = doc.internal.pageSize.getWidth();
-            const pageHeight = doc.internal.pageSize.getHeight();
-
-            // 🌟 Professional Addition 1: CENTRAL SCHOOL LOGO WATERMARK (Replaces plain text)
-            if (logo) {
-                doc.saveGraphicsState();
-                // Set opacity to a super soft 5% so it sits beautifully in the background
-                doc.setGState(new doc.GState({ opacity: 0.05 }));
-
-                const watermarkWidth = 240;
-                const watermarkHeight = 240;
-                const watermarkX = (pageWidth - watermarkWidth) / 2;
-                const watermarkY = (pageHeight - watermarkHeight) / 2 + 10;
-
-                doc.addImage(logo, "PNG", watermarkX, watermarkY, watermarkWidth, watermarkHeight);
-                doc.restoreGraphicsState();
-            } else {
-                // Fallback textual watermark if school logo is not available
-                doc.saveGraphicsState();
-                doc.setGState(new doc.GState({ opacity: 0.04 }));
-                doc.setFont("Helvetica", "bold");
-                doc.setFontSize(45);
-                doc.setTextColor(15, 23, 42);
-                doc.text("OFFICIAL ACADEMIC RECORD", pageWidth / 2, pageHeight / 2 + 30, {
-                    align: "center",
-                    angle: 28,
-                });
-                doc.restoreGraphicsState();
-            }
-
-            // Elegant Header Border Line
-            doc.setFillColor(79, 70, 229);
-            doc.rect(40, y - 5, pageWidth - 80, 4, "F");
-            y += 15;
-
-            // School Name
-            doc.setFont("Helvetica", "bold");
-            doc.setFontSize(18);
-            doc.setTextColor(30, 41, 59);
-            doc.text(schoolName || "Academic Center", pageWidth / 2, y, { align: "center" });
-            y += 15;
-
-            // Logo Image in Top-Left Header
-            if (logo) doc.addImage(logo, "PNG", 45, y - 20, 55, 55);
-
-            // School Meta Details
-            doc.setFont("Helvetica", "normal");
-            doc.setFontSize(8.5);
-            doc.setTextColor(100, 116, 139);
-
-            const details = [
-                schoolAddress || "Address not found",
-                schoolMotto ? `"${schoolMotto}"` : null,
-                schoolContact ? `Contact: ${schoolContact}` : null
-            ].filter(Boolean);
-
-            details.forEach((line, index) => {
-                doc.text(line, pageWidth / 2, y + (index * 11), { align: "center" });
-            });
-
-            // Student Photo Frame
-            const rightX = pageWidth - 95;
-            if (pupilPhoto) {
-                doc.setFillColor(241, 245, 249);
-                doc.rect(rightX - 2, y - 22, 59, 59, "F");
-                doc.addImage(pupilPhoto, "JPEG", rightX, y - 20, 55, 55);
-            }
-
-            y += 40;
-
-            // Divider line
-            doc.setDrawColor(226, 232, 240);
-            doc.setLineWidth(1);
-            doc.line(40, y, pageWidth - 40, y);
-            y += 12;
-
-            // Profile Block
-            doc.setFillColor(248, 250, 252);
-            doc.rect(40, y, pageWidth - 80, 58, "F");
-            doc.setDrawColor(203, 213, 225);
-            doc.setLineWidth(0.5);
-            doc.rect(40, y, pageWidth - 80, 58, "S");
-
-
-
-            doc.setFontSize(8.5);
-            doc.setTextColor(100, 116, 139);
-            doc.setFont("Helvetica", "bold");
-
-            doc.text("PUPIL NAME:", 55, y + 16);
-            doc.text("STUDENT ID:", 55, y + 30);
-            doc.text("DATE OF BIRTH:", 55, y + 44);
-
-            doc.setFont("Helvetica", "normal");
-            doc.text(pupilInfo.studentName.toUpperCase(), 130, y + 16);
-            doc.text(pupilInfo.studentID, 130, y + 30);
-            doc.text(formattedDOB, 130, y + 44);
-
-            doc.setFont("Helvetica", "bold");
-            doc.setTextColor(100, 116, 139);
-            doc.text("CLASS / YEAR:", pageWidth / 2 - 30, y + 16);
-            doc.text("REPORT CARD TYPE:", pageWidth / 2 - 30, y + 30);
-
-            doc.setFont("Helvetica", "normal");
-            doc.setTextColor(30, 41, 59);
-            doc.text(`${selectedClass || "N/A"} (${totalPupilsInClass} pupils) | ${academicYear}`, pageWidth / 2 + 70, y + 16);
-            doc.text("Three-Term Complete Comprehensive Report Card", pageWidth / 2 + 70, y + 30);
-
-            y += 55;
-
-            // Landscape Table Double-Headers
-            const multiHeaders = [
-                [
-                    { content: "Subject", rowSpan: 2, styles: { halign: "left", valign: "middle" } },
-                    { content: "Term 1", colSpan: 4, styles: { halign: "center" } },
-                    { content: "Term 2", colSpan: 4, styles: { halign: "center" } },
-                    { content: "Term 3", colSpan: 4, styles: { halign: "center" } },
-                    { content: "Annual Overall", colSpan: 3, styles: { halign: "center" } }
-                ],
-                [
-                    "T1", "T2", "Mean", "Rnk",
-                    "T1", "T2", "Mean", "Rnk",
-                    "T1", "T2", "Mean", "Rnk",
-                    "Avg", "Rnk", "Remark"
-                ]
-            ];
-
-            const tableRows = reportCardData.reportRows.map((r) => [
-                r.subject,
-                r.t1.t1, r.t1.t2, r.t1.mean, r.t1.rank,
-                r.t2.t1, r.t2.t2, r.t2.mean, r.t2.rank,
-                r.t3.t1, r.t3.t2, r.t3.mean, r.t3.rank,
-                r.annualAverage, r.annualRank, getRemark(r.annualAverage)
-            ]);
-
-            const summaryT1 = reportCardData.termSummaries["Term 1"];
-            const summaryT2 = reportCardData.termSummaries["Term 2"];
-            const summaryT3 = reportCardData.termSummaries["Term 3"];
-
-            const totalsRow = [
-                "TOTAL",
-                "", "", summaryT1?.total || "—", "",
-                "", "", summaryT2?.total || "—", "",
-                "", "", summaryT3?.total || "—", "",
-                "", "", ""
-            ];
-
-            const percentRow = [
-                "PERCENTAGE",
-                "", "", `${summaryT1?.percentage || "—"}%`, "",
-                "", "", `${summaryT2?.percentage || "—"}%`, "",
-                "", "", `${summaryT3?.percentage || "—"}%`, "",
-                `${reportCardData.annualSummary.avg}%`, "", getRemark(reportCardData.annualSummary.avg)
-            ];
-
-            const rankRow = [
-                "RANK",
-                "", "", `${summaryT1?.rank || "—"} / ${totalPupilsInClass}`, "",
-                "", "", `${summaryT2?.rank || "—"} / ${totalPupilsInClass}`, "",
-                "", "", `${summaryT3?.rank || "—"} / ${totalPupilsInClass}`, "",
-                "",
-                `${reportCardData.annualSummary.rank} / ${totalPupilsInClass}`,
-                ""
-            ];
-
-            tableRows.push(totalsRow, percentRow, rankRow);
-
-            autoTable(doc, {
-                startY: y,
-                head: multiHeaders,
-                body: tableRows,
-                theme: "grid",
-                styles: { halign: "center", fontSize: 7.5, font: "Helvetica", cellPadding: 3.5 },
-                headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: "bold" },
-                margin: { left: 40, right: 40 },
-                columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 120 } },
-                didParseCell: (data) => {
-                    const totalRowsStartIndex = tableRows.length - 3;
-                    if (data.cell.section === "body" && data.row.index >= totalRowsStartIndex) {
-                        data.cell.styles.fillColor = [241, 245, 249];
-                        data.cell.styles.fontStyle = "bold";
-                        if (data.column.index === 0) {
-                            data.cell.styles.textColor = [79, 70, 229];
-                        }
-                    }
-
-                    // Performance Dynamic Color-coding
-                    if (data.cell.section === "body" && data.row.index < totalRowsStartIndex && data.column.index > 0) {
-                        const index = data.column.index;
-                        const scoreIndexes = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13];
-                        if (scoreIndexes.includes(index)) {
-                            const valStr = data.cell.text[0];
-                            if (valStr !== "—") {
-                                const score = Number(valStr);
-                                if (score >= 50) {
-                                    data.cell.styles.textColor = [37, 99, 235]; // Clean Emerald Green
-                                } else {
-                                    data.cell.styles.textColor = [244, 63, 94];  // Clean Crimson Red
-                                }
-                                data.cell.styles.fontStyle = "bold";
-                            }
-                        }
-                    }
-                }
-            });
-
-            let currentY = doc.lastAutoTable.finalY + 12;
-
-            // Left Panel: Annual Metrics
-            doc.setFillColor(248, 250, 252);
-            const leftBoxHeight = 75;
-
-            doc.setFillColor(248, 250, 252);
-            doc.rect(40, currentY, pageWidth / 2 - 50, leftBoxHeight, "F");
-            doc.rect(40, currentY, pageWidth / 2 - 50, leftBoxHeight, "S");
-
-            doc.setTextColor(79, 70, 229);
-            doc.setFont("Helvetica", "bold");
-            doc.setFontSize(8);
-            doc.text("ANNUAL PERFORMANCE METRICS", 50, currentY + 13);
-
-            doc.setFont("Helvetica", "normal");
-            doc.setTextColor(30, 41, 59);
-
-            doc.text("Annual Overall Total:", 50, currentY + 28);
-            doc.text("Annual Weighted Average:", 50, currentY + 43);
-            doc.text("Final Position in Class:", 50, currentY + 58);
-            doc.text("Promoted To / Repeat:", 50, currentY + 73);
-
-            doc.setFont("Helvetica", "bold");
-            doc.setTextColor(79, 70, 229);
-
-            doc.text(
-                `${reportCardData.annualTotal}`,
-                pageWidth / 2 - 55,
-                currentY + 28,
-                { align: "right" }
-            );
-
-            doc.text(
-                `${reportCardData.annualSummary.avg}%`,
-                pageWidth / 2 - 55,
-                currentY + 43,
-                { align: "right" }
-            );
-
-            doc.text(
-                `${reportCardData.annualSummary.rank} / ${totalPupilsInClass}`,
-                pageWidth / 2 - 55,
-                currentY + 58,
-                { align: "right" }
-            );
-
-            // Blank line for promotion class
-            doc.setTextColor(30, 41, 59);
-            doc.setFont("Helvetica", "normal");
-            doc.text(
-                ".........................................................",
-                165,
-                currentY + 73
-            );
-            // ===============================
-            // RIGHT PANEL: ATTENDANCE TRACKER
-            // ===============================
-            const rightBoxX = pageWidth / 2 + 10;
-            const boxWidth = pageWidth / 2 - 50;
-            const boxHeight = 72;
-
-            doc.setFillColor(248, 250, 252);
-            doc.rect(rightBoxX, currentY, boxWidth, boxHeight, "F");
-            doc.rect(rightBoxX, currentY, boxWidth, boxHeight, "S");
-
-            doc.setFont("Helvetica", "bold");
-            doc.setFontSize(8);
-            doc.setTextColor(79, 70, 229);
-            doc.text("INSTITUTIONAL ATTENDANCE TRACKER", rightBoxX + 12, currentY + 13);
-
-            // Table Header
-            doc.setFont("Helvetica", "bold");
-            doc.setFontSize(7.5);
-            doc.setTextColor(30, 41, 59);
-
-            doc.text("", rightBoxX + 15, currentY + 28);
-            doc.text("Term 1", rightBoxX + 120, currentY + 28);
-            doc.text("Term 2", rightBoxX + 190, currentY + 28);
-            doc.text("Term 3", rightBoxX + 260, currentY + 28);
-
-            // Row 1
-            doc.setFont("Helvetica", "normal");
-            doc.text("Days Present", rightBoxX + 15, currentY + 43);
-            doc.text("______", rightBoxX + 120, currentY + 43);
-            doc.text("______", rightBoxX + 190, currentY + 43);
-            doc.text("______", rightBoxX + 260, currentY + 43);
-
-            // Row 2
-            doc.text("Days Absent", rightBoxX + 15, currentY + 57);
-            doc.text("______", rightBoxX + 120, currentY + 57);
-            doc.text("______", rightBoxX + 190, currentY + 57);
-            doc.text("______", rightBoxX + 260, currentY + 57);
-
-            // Row 3
-            doc.text("Days Late", rightBoxX + 15, currentY + 71);
-            doc.text("______", rightBoxX + 120, currentY + 71);
-            doc.text("______", rightBoxX + 190, currentY + 71);
-            doc.text("______", rightBoxX + 260, currentY + 71);
-
-            currentY += 92;
-
-            // ======================================
-            // PRINCIPAL'S COMMENTS
-            // ======================================
-            doc.setFont("Helvetica", "bold");
-            doc.setFontSize(8);
-            doc.setTextColor(79, 70, 229);
-
-            doc.text("PRINCIPAL'S COMMENTS:", 40, currentY);
-
-            doc.setDrawColor(80);
-            doc.line(160, currentY + 1, pageWidth - 40, currentY + 1);
-
-            currentY += 15;
-
-
-            // ======================================
-            // GRADING SCALE
-            // ======================================
-            doc.setFont("Helvetica", "normal");
-            doc.setFontSize(7);
-            doc.setTextColor(148, 163, 184);
-
-            doc.text(
-                "GRADING SCALE:  [Excellent: 80-100]   [Very Good: 70-79]   [Credit: 50-69]   [Pass: 40-49]   [Fail: Under 40]",
-                40,
-                currentY
-            );
-
-            currentY += 28;
-
-
-            // ======================================
-            // SIGNATURES
-            // ======================================
-            doc.setFont("Helvetica", "normal");
-            doc.setFontSize(8);
-            doc.setTextColor(100, 116, 139);
-
-            // Class Teacher
-            doc.line(40, currentY, 180, currentY);
-            doc.text("Class Teacher's Signature & Date", 40, currentY + 12);
-
-            // Principal
-            doc.line(pageWidth / 2 - 70, currentY, pageWidth / 2 + 70, currentY);
-            doc.text(
-                "Principal's Signature & Date",
-                pageWidth / 2 - 70,
-                currentY + 12
-            );
-
-            // School Stamp
-            doc.line(pageWidth - 220, currentY, pageWidth - 80, currentY);
-            doc.text(
-                "Official School Stamp",
-                pageWidth - 220,
-                currentY + 12
-            );
-
-
-            // Save PDF
-            doc.save(`${pupilInfo.studentName}_Comprehensive_Annual_Report.pdf`);
+    if (requiredSubjects) {
+      ["Term 1", "Term 2", "Term 3"].forEach((termKey) => {
+        const summary = normalizedTermSummaries[termKey];
+        if (summary && typeof summary.total === "number") {
+          normalizedTermSummaries[termKey] = {
+            ...summary,
+            percentage: (summary.total / requiredSubjects).toFixed(1),
+          };
+        }
+      });
+    }
+
+    return {
+      reportRows,
+      termSummaries: normalizedTermSummaries,
+      annualSummary: {
+        avg: computedAnnualAvg,
+        rank: rawAnnualSummary.rank ?? "—",
+      },
+      annualTotal,
+      subjectDivisor,
+    };
+  }, [
+    pupilGradesData,
+    classGradesData,
+    selectedPupil,
+    calculationMode,
+    classInfo,
+  ]);
+
+  const formatDOB = (dob) => {
+    if (!dob) return "N/A";
+
+    let date;
+    if (dob?.toDate) {
+      date = dob.toDate();
+    } else if (dob instanceof Date) {
+      date = dob;
+    } else {
+      date = new Date(dob);
+    }
+
+    if (isNaN(date.getTime())) return "N/A";
+
+    return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+  };
+
+  // 🧾 Generate Professional Three-Term PDF with Custom Prints
+  const handlePrintPDF = () => {
+    if (!pupilInfo) return;
+
+    const doc = new jsPDF({
+      orientation: "landscape",
+      unit: "pt",
+      format: "A4",
+    });
+    const pupilPhotoUrl =
+      pupilInfo.userPhotoUrl || "https://via.placeholder.com/96";
+    const formattedDOB = formatDOB(pupilInfo.dob);
+
+    const loadImage = (url) =>
+      new Promise((resolve) => {
+        if (!url) return resolve(null);
+        const img = new Image();
+        img.src = url;
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+      });
+
+    Promise.all([loadImage(schoolLogoUrl), loadImage(pupilPhotoUrl)]).then(
+      ([logo, pupilPhoto]) => {
+        let y = 30;
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+
+        if (logo) {
+          doc.saveGraphicsState();
+          doc.setGState(new doc.GState({ opacity: 0.05 }));
+
+          const watermarkWidth = 240;
+          const watermarkHeight = 240;
+          const watermarkX = (pageWidth - watermarkWidth) / 2;
+          const watermarkY = (pageHeight - watermarkHeight) / 2 + 10;
+
+          doc.addImage(
+            logo,
+            "PNG",
+            watermarkX,
+            watermarkY,
+            watermarkWidth,
+            watermarkHeight
+          );
+          doc.restoreGraphicsState();
+        } else {
+          doc.saveGraphicsState();
+          doc.setGState(new doc.GState({ opacity: 0.04 }));
+          doc.setFont("Helvetica", "bold");
+          doc.setFontSize(45);
+          doc.setTextColor(15, 23, 42);
+          doc.text("OFFICIAL ACADEMIC RECORD", pageWidth / 2, pageHeight / 2 + 30, {
+            align: "center",
+            angle: 28,
+          });
+          doc.restoreGraphicsState();
+        }
+
+        doc.setFillColor(79, 70, 229);
+        doc.rect(40, y - 5, pageWidth - 80, 4, "F");
+        y += 15;
+
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(18);
+        doc.setTextColor(30, 41, 59);
+        doc.text(schoolName || "Academic Center", pageWidth / 2, y, {
+          align: "center",
         });
-    };
+        y += 15;
 
+        if (logo) doc.addImage(logo, "PNG", 45, y - 20, 55, 55);
+
+        doc.setFont("Helvetica", "normal");
+        doc.setFontSize(8.5);
+        doc.setTextColor(100, 116, 139);
+
+        const details = [
+          schoolAddress || "Address not found",
+          schoolMotto ? `"${schoolMotto}"` : null,
+          schoolContact ? `Contact: ${schoolContact}` : null,
+        ].filter(Boolean);
+
+        details.forEach((line, index) => {
+          doc.text(line, pageWidth / 2, y + index * 11, { align: "center" });
+        });
+
+        const rightX = pageWidth - 95;
+        if (pupilPhoto) {
+          doc.setFillColor(241, 245, 249);
+          doc.rect(rightX - 2, y - 22, 59, 59, "F");
+          doc.addImage(pupilPhoto, "JPEG", rightX, y - 20, 55, 55);
+        }
+
+        y += 40;
+
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(1);
+        doc.line(40, y, pageWidth - 40, y);
+        y += 12;
+
+        doc.setFillColor(248, 250, 252);
+        doc.rect(40, y, pageWidth - 80, 58, "F");
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.5);
+        doc.rect(40, y, pageWidth - 80, 58, "S");
+
+        doc.setFontSize(8.5);
+        doc.setTextColor(100, 116, 139);
+        doc.setFont("Helvetica", "bold");
+
+        doc.text("PUPIL NAME:", 55, y + 16);
+        doc.text("STUDENT ID:", 55, y + 30);
+        doc.text("DATE OF BIRTH:", 55, y + 44);
+
+        doc.setFont("Helvetica", "normal");
+        doc.text(
+          (pupilInfo.studentName || pupilInfo.studentID).toUpperCase(),
+          130,
+          y + 16
+        );
+        doc.text(pupilInfo.studentID, 130, y + 30);
+        doc.text(formattedDOB, 130, y + 44);
+
+        doc.setFont("Helvetica", "bold");
+        doc.setTextColor(100, 116, 139);
+        doc.text("CLASS / YEAR:", pageWidth / 2 - 30, y + 16);
+        doc.text("REPORT CARD TYPE:", pageWidth / 2 - 30, y + 30);
+
+        doc.setFont("Helvetica", "normal");
+        doc.setTextColor(30, 41, 59);
+        doc.text(
+          `${selectedClass || "N/A"} (${totalPupilsInClass} pupils) | ${academicYear}`,
+          pageWidth / 2 + 70,
+          y + 16
+        );
+        doc.text(
+          "Three-Term Complete Comprehensive Report Card",
+          pageWidth / 2 + 70,
+          y + 30
+        );
+
+        y += 55;
+
+        const multiHeaders = [
+          [
+            {
+              content: "Subject",
+              rowSpan: 2,
+              styles: { halign: "left", valign: "middle" },
+            },
+            { content: "Term 1", colSpan: 4, styles: { halign: "center" } },
+            { content: "Term 2", colSpan: 4, styles: { halign: "center" } },
+            { content: "Term 3", colSpan: 4, styles: { halign: "center" } },
+            {
+              content: "Annual Overall",
+              colSpan: 3,
+              styles: { halign: "center" },
+            },
+          ],
+          [
+            "T1",
+            "T2",
+            "Mean",
+            "Rnk",
+            "T1",
+            "T2",
+            "Mean",
+            "Rnk",
+            "T1",
+            "T2",
+            "Mean",
+            "Rnk",
+            "Avg",
+            "Rnk",
+            "Remark",
+          ],
+        ];
+
+        const tableRows = reportCardData.reportRows.map((r) => [
+          r.subject,
+          r.t1.t1,
+          r.t1.t2,
+          r.t1.mean,
+          r.t1.rank,
+          r.t2.t1,
+          r.t2.t2,
+          r.t2.mean,
+          r.t2.rank,
+          r.t3.t1,
+          r.t3.t2,
+          r.t3.mean,
+          r.t3.rank,
+          r.annualAverage,
+          r.annualRank,
+          getRemark(r.annualAverage),
+        ]);
+
+        const summaryT1 = reportCardData.termSummaries["Term 1"];
+        const summaryT2 = reportCardData.termSummaries["Term 2"];
+        const summaryT3 = reportCardData.termSummaries["Term 3"];
+
+        const totalsRow = [
+          "TOTAL",
+          "",
+          "",
+          summaryT1?.total ?? "—",
+          "",
+          "",
+          "",
+          summaryT2?.total ?? "—",
+          "",
+          "",
+          "",
+          summaryT3?.total ?? "—",
+          "",
+          "",
+          "",
+          "",
+        ];
+
+        const percentRow = [
+          "PERCENTAGE",
+          "",
+          "",
+          `${summaryT1?.percentage ?? "—"}%`,
+          "",
+          "",
+          "",
+          `${summaryT2?.percentage ?? "—"}%`,
+          "",
+          "",
+          "",
+          `${summaryT3?.percentage ?? "—"}%`,
+          "",
+          `${reportCardData.annualSummary.avg}%`,
+          "",
+          getRemark(reportCardData.annualSummary.avg),
+        ];
+
+        const rankRow = [
+          "RANK",
+          "",
+          "",
+          `${summaryT1?.rank ?? "—"} / ${totalPupilsInClass}`,
+          "",
+          "",
+          "",
+          `${summaryT2?.rank ?? "—"} / ${totalPupilsInClass}`,
+          "",
+          "",
+          "",
+          `${summaryT3?.rank ?? "—"} / ${totalPupilsInClass}`,
+          "",
+          "",
+          `${reportCardData.annualSummary.rank} / ${totalPupilsInClass}`,
+          "",
+        ];
+
+        tableRows.push(totalsRow, percentRow, rankRow);
+
+        autoTable(doc, {
+          startY: y,
+          head: multiHeaders,
+          body: tableRows,
+          theme: "grid",
+          styles: {
+            halign: "center",
+            fontSize: 7.5,
+            font: "Helvetica",
+            cellPadding: 3.5,
+          },
+          headStyles: {
+            fillColor: [79, 70, 229],
+            textColor: 255,
+            fontStyle: "bold",
+          },
+          margin: { left: 40, right: 40 },
+          columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 120 } },
+          didParseCell: (data) => {
+            const totalRowsStartIndex = tableRows.length - 3;
+            if (
+              data.cell.section === "body" &&
+              data.row.index >= totalRowsStartIndex
+            ) {
+              data.cell.styles.fillColor = [241, 245, 249];
+              data.cell.styles.fontStyle = "bold";
+              if (data.column.index === 0) {
+                data.cell.styles.textColor = [79, 70, 229];
+              }
+            }
+
+            if (
+              data.cell.section === "body" &&
+              data.row.index < totalRowsStartIndex &&
+              data.column.index > 0
+            ) {
+              const index = data.column.index;
+              const scoreIndexes = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13];
+              if (scoreIndexes.includes(index)) {
+                const valStr = data.cell.text[0];
+                if (valStr !== "—") {
+                  const score = Number(valStr);
+                  if (!isNaN(score)) {
+                    data.cell.styles.textColor =
+                      score >= 50 ? [37, 99, 235] : [244, 63, 94];
+                    data.cell.styles.fontStyle = "bold";
+                  }
+                }
+              }
+            }
+          },
+        });
+
+        let currentY = doc.lastAutoTable.finalY + 12;
+
+        // Left Panel: Annual Metrics
+        const leftBoxHeight = 75;
+        doc.setFillColor(248, 250, 252);
+        doc.rect(40, currentY, pageWidth / 2 - 50, leftBoxHeight, "F");
+        doc.rect(40, currentY, pageWidth / 2 - 50, leftBoxHeight, "S");
+
+        doc.setTextColor(79, 70, 229);
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(8);
+        doc.text("ANNUAL PERFORMANCE METRICS", 50, currentY + 13);
+
+        doc.setFont("Helvetica", "normal");
+        doc.setTextColor(30, 41, 59);
+
+        doc.text("Annual Overall Total:", 50, currentY + 28);
+        doc.text("Annual Weighted Average:", 50, currentY + 43);
+        doc.text("Final Position in Class:", 50, currentY + 58);
+        doc.text("Promoted To / Repeat:", 50, currentY + 73);
+
+        doc.setFont("Helvetica", "bold");
+        doc.setTextColor(79, 70, 229);
+
+        doc.text(
+          `${reportCardData.annualTotal}`,
+          pageWidth / 2 - 55,
+          currentY + 28,
+          { align: "right" }
+        );
+
+        doc.text(
+          `${reportCardData.annualSummary.avg}%`,
+          pageWidth / 2 - 55,
+          currentY + 43,
+          { align: "right" }
+        );
+
+        doc.text(
+          `${reportCardData.annualSummary.rank} / ${totalPupilsInClass}`,
+          pageWidth / 2 - 55,
+          currentY + 58,
+          { align: "right" }
+        );
+
+        doc.setTextColor(30, 41, 59);
+        doc.setFont("Helvetica", "normal");
+        doc.text(
+          ".........................................................",
+          165,
+          currentY + 73
+        );
+
+        // Right Panel: Attendance Tracker
+        const rightBoxX = pageWidth / 2 + 10;
+        const boxWidth = pageWidth / 2 - 50;
+        const boxHeight = 72;
+
+        doc.setFillColor(248, 250, 252);
+        doc.rect(rightBoxX, currentY, boxWidth, boxHeight, "F");
+        doc.rect(rightBoxX, currentY, boxWidth, boxHeight, "S");
+
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(79, 70, 229);
+        doc.text(
+          "INSTITUTIONAL ATTENDANCE TRACKER",
+          rightBoxX + 12,
+          currentY + 13
+        );
+
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(7.5);
+        doc.setTextColor(30, 41, 59);
+
+        doc.text("", rightBoxX + 15, currentY + 28);
+        doc.text("Term 1", rightBoxX + 120, currentY + 28);
+        doc.text("Term 2", rightBoxX + 190, currentY + 28);
+        doc.text("Term 3", rightBoxX + 260, currentY + 28);
+
+        doc.setFont("Helvetica", "normal");
+        doc.text("Days Present", rightBoxX + 15, currentY + 43);
+        doc.text("______", rightBoxX + 120, currentY + 43);
+        doc.text("______", rightBoxX + 190, currentY + 43);
+        doc.text("______", rightBoxX + 260, currentY + 43);
+
+        doc.text("Days Absent", rightBoxX + 15, currentY + 57);
+        doc.text("______", rightBoxX + 120, currentY + 57);
+        doc.text("______", rightBoxX + 190, currentY + 57);
+        doc.text("______", rightBoxX + 260, currentY + 57);
+
+        doc.text("Days Late", rightBoxX + 15, currentY + 71);
+        doc.text("______", rightBoxX + 120, currentY + 71);
+        doc.text("______", rightBoxX + 190, currentY + 71);
+        doc.text("______", rightBoxX + 260, currentY + 71);
+
+        currentY += 92;
+
+        // Principal's Comments
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(79, 70, 229);
+        doc.text("PRINCIPAL'S COMMENTS:", 40, currentY);
+
+        doc.setDrawColor(80);
+        doc.line(160, currentY + 1, pageWidth - 40, currentY + 1);
+        currentY += 15;
+
+        // Grading Scale
+        doc.setFont("Helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          "GRADING SCALE:  [Excellent: 80-100]   [Very Good: 70-79]   [Credit: 50-69]   [Pass: 40-49]   [Fail: Under 40]",
+          40,
+          currentY
+        );
+        currentY += 28;
+
+        // Signatures
+        doc.setFont("Helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+
+        doc.line(40, currentY, 180, currentY);
+        doc.text("Class Teacher's Signature & Date", 40, currentY + 12);
+
+        doc.line(pageWidth / 2 - 70, currentY, pageWidth / 2 + 70, currentY);
+        doc.text(
+          "Principal's Signature & Date",
+          pageWidth / 2 - 70,
+          currentY + 12
+        );
+
+        doc.line(pageWidth - 220, currentY, pageWidth - 80, currentY);
+        doc.text("Official School Stamp", pageWidth - 220, currentY + 12);
+
+        doc.save(
+          `${pupilInfo.studentName || pupilInfo.studentID}_Comprehensive_Annual_Report.pdf`
+        );
+      }
+    );
+  };
 
 
     return (
