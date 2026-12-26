@@ -70,7 +70,7 @@ import PreviousFees from "../FeeReceipt.jsx/PreviousFees";
 import WASCEForm from "../Voters/WASCEForm";
 import TeacherIDCards from "../Staff/TeacherIDCardsHenmat";
 import StaffIDCardBackYaweh from "../Staff/StaffIDCardBackHenmat";
-import StaffAttendanceScanner from "../Staff/StaffAttendanceScannerHaffizeenSecondary";
+import StaffAttendanceScanner from "../Staff/StaffAttendanceScannerHenmat";
 import StaffAttendanceRecords from "../Staff/StaffAttendanceRecords";
 import StaffPayroll from "../Staff/StaffPayroll";
 import PupilIDCardScan from "../PupilsPage/PupilIDCardScanHenemat";
