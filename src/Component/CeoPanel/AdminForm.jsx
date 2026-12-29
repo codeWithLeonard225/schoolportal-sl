@@ -447,6 +447,8 @@ const AdminForm = () => {
                             <option value="InternationalSchool">InternationalSchool</option>
                             <option value="HOD">HOD</option>
                             <option value="Gia">Gia</option>
+                            <option value="GiaFinanceJuniorPannel">GiaFinanceJuniorPannel</option>
+                            <option value="GiaFinanceSeniorPannel">GiaFinanceSeniorPannel</option>
                             <option value="HaffizeenPrimary">HaffizeenPrimary</option>
                             <option value="HaffizeenSecondary">HaffizeenSecondary</option>
                             <option value="Yahweh">Yahweh</option>

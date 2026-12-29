@@ -53,8 +53,8 @@ const LoginPage = () => {
             case "HipsaDija": return "/HipsaDijaDashboard";
             case "Registera": return "/RegisteraPannel";
             case "Finance": return "/FinancePannel";
-            case "FinanceJunior": return "/FinanceJuniorPannel";
-            case "FinanceSenior": return "/FinanceSeniorPannel";
+            case "GiaFinanceJuniorPannel": return "/GiaFinanceJuniorPannel";
+            case "GiaFinanceSeniorPannel": return "/GiaFinanceSeniorPannel";
             case "Exams": return "/ExamsPannel";
             case "HOD": return "/HODDashboard";
             case "Gia": return "/Gia";
@@ -75,7 +75,7 @@ const LoginPage = () => {
             case "HenmatSupervisor": return "/HenmatSupervisor";
             case "HenmatFinance": return "/HenmatFinance";
             case "Hammond": return "/Hammond";
-            default: return "/admin";
+            default: return "/Phnbc";
         }
     };
 

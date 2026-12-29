@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import AdminPanel from "./Component/Admin/AdminPanel";
+import Phnbc from "./Component/Admin/Phnbc";
 import LoginPage from "./Component/Admin/LoginPage";
 import Gov from "./Component/Admin/Gov";
 import FeesDashboard from "./Component/Dashboard/FeesDsahboard";
@@ -25,8 +26,8 @@ import HipsaDijaDashboard from "./Component/Dashboard/HipsaDijaDashboard";
 import InternationalReg from "./Component/Dashboard/InternationalReg";
 import RegisteraPannel from "./Component/Admin/RegisteraPannel";
 import FinancePannel from "./Component/Admin/FinancePannel";
-import FinanceJuniorPannel from "./Component/Admin/FinanceJuniorPannel";
-import FinanceSeniorPannel from "./Component/Admin/FinanceSeniorPannel";
+import GiaFinanceJuniorPannel from "./Component/Admin/GiaFinanceJuniorPannel";
+import GiaFinanceSeniorPannel from "./Component/Admin/GiaFinanceSeniorPannel";
 import ExamsPannel from "./Component/Admin/ExamsDashboard";
 import HODPannel from "./Component/Admin/HODPannel";
 import Gia from "./Component/Admin/Gia";
@@ -78,6 +79,14 @@ function App() {
             element={
               <ProtectedRoute role="admin">
                 <AdminPanel />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/Phnbc"
+            element={
+              <ProtectedRoute role="admin">
+                <Phnbc />
               </ProtectedRoute>
             }
           />
@@ -170,18 +179,18 @@ function App() {
             }
           />
           <Route
-            path="/FinanceJuniorPannel"
+            path="/GiaFinanceJuniorPannel"
             element={
               <ProtectedRoute role="admin">
-                <FinanceJuniorPannel />
+                <GiaFinanceJuniorPannel />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/FinanceSeniorPannel"
+            path="/GiaFinanceSeniorPannel"
             element={
               <ProtectedRoute role="admin">
-                <FinanceSeniorPannel />
+                <GiaFinanceSeniorPannel />
               </ProtectedRoute>
             }
           />
