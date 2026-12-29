@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import AdminPanel from "./Component/Admin/AdminPanel";
+// import AdminPanel from "./Component/Admin/AdminPanel";
 import Phnbc from "./Component/Admin/Phnbc";
 import LoginPage from "./Component/Admin/LoginPage";
 import Gov from "./Component/Admin/Gov";
@@ -76,14 +76,6 @@ function App() {
           />
           <Route
             path="/admin"
-            element={
-              <ProtectedRoute role="admin">
-                <AdminPanel />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/Phnbc"
             element={
               <ProtectedRoute role="admin">
                 <Phnbc />

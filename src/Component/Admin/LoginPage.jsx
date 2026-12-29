@@ -75,7 +75,7 @@ const LoginPage = () => {
             case "HenmatSupervisor": return "/HenmatSupervisor";
             case "HenmatFinance": return "/HenmatFinance";
             case "Hammond": return "/Hammond";
-            default: return "/Phnbc";
+            default: return "/admin";
         }
     };
 
