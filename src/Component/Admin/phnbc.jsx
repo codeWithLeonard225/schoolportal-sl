@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../Security/AuthContext";
 
-const DashboardNotCreated = () => {
+const Phnbc = () => {
   const navigate = useNavigate();
   const { setUser } = useAuth();
   const [countdown, setCountdown] = useState(5);
@@ -123,4 +123,4 @@ const DashboardNotCreated = () => {
   );
 };
 
-export default DashboardNotCreated;
+export default Phnbc;
