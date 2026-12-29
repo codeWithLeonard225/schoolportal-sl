@@ -35,7 +35,7 @@ import ReportCardTermly from "../PupilsPage/ReportCardTermly";
 import GeneralReportCard from "../PupilsPage/GeneralReportCard";
 import SchoolRegistration from "../CeoPanel/SchoolRegistration"
 import AdminForm from "../CeoPanel/AdminForm"
-import RegDashboard from "../Dashboard/RegDashboard"
+import RegDashboard from "../Dashboard/NotCreated"
 import StudentFilterPage from "../Voters/StudentFilterPage";
 import StudentIDCards from "../Voters/StudentIDCards";
 import NationalResultPage from "../CeoPanel/NationalResultPage";
@@ -98,77 +98,77 @@ const NAV_ITEMS = [
     label: "Registeration",
     icon: <MdEdit />,
     children: [
-      { key: "Form", label: " Pupils", icon: <MdPerson /> },
-      { key: "class", label: "Class", icon: <MdPerson /> },
+      // { key: "Form", label: " Pupils", icon: <MdPerson /> },
+      // { key: "class", label: "Class", icon: <MdPerson /> },
       { key: "classList", label: "Class List", icon: <MdPerson /> },
       // { key: "AdminForm", label: " AdminForm", icon: <MdPerson /> },
       // { key: "SchoolRegistration", label: " SchoolRegistration", icon: <MdPerson /> },
-      { key: "ClassPromotion", label: " ClassPromotion", icon: <MdPerson /> },
+      // { key: "ClassPromotion", label: " ClassPromotion", icon: <MdPerson /> },
       // { key: "BulkReg", label: " BulkReg", icon: <MdPerson /> },
       // { key: "ClassDelete", label: " ClassDelete", icon: <MdPerson /> },
-      { key: "ClassReconciler", label: " ClassReconciler", icon: <MdPerson /> },
+      // { key: "ClassReconciler", label: " ClassReconciler", icon: <MdPerson /> },
 
 
     ],
   },
-  {
-    key: "fees",
-    label: "Fees",
-    icon: <MdEdit />,
-    children: [
-      { key: "fees", label: " PupilsFees", icon: <MdPerson /> },
-      { key: "PreviousFees", label: " PreviousFees", icon: <MdPerson /> },
-      { key: "feesCost", label: " feesUpdate", icon: <MdPerson /> },
-      { key: "AncillaryReceiptForm", label: " Other Chargers Receipt", icon: <MdPerson /> },
+  // {
+  //   key: "fees",
+  //   label: "Fees",
+  //   icon: <MdEdit />,
+  //   children: [
+  //     { key: "fees", label: " PupilsFees", icon: <MdPerson /> },
+  //     { key: "PreviousFees", label: " PreviousFees", icon: <MdPerson /> },
+  //     { key: "feesCost", label: " feesUpdate", icon: <MdPerson /> },
+  //     { key: "AncillaryReceiptForm", label: " Other Chargers Receipt", icon: <MdPerson /> },
 
-    ],
-  },
-  {
-    key: "Staff",
-    label: "staff",
-    icon: <MdBarChart />,
-    children: [
-      { key: "TeacherRegistration", label: "Teacher Regis", icon: <MdPerson /> },
-      { key: "subjects", label: "Subjects", icon: <MdPerson /> },
-      { key: "TeacherAssignment", label: "Teacher Assignment", icon: <MdPerson /> },
-      { key: "TeacherAssignmentReport", label: "Teacher Assignment Report ", icon: <MdPerson /> },
-      { key: "TeacherClassReport", label: " TeacherClassReport", icon: <MdPerson /> },
-      { key: "PastQuestions", label: "Upload Past Questions ", icon: <MdPerson /> },
-      { key: "SchoolLibraryUpload", label: "SchoolLibrary Upload ", icon: <MdPerson /> },
-
-
-
-    ],
-  },
-  {
-    key: "results",
-    label: "Pupils Results",
-    icon: <MdBarChart />,
-    children: [
-      { key: "GradeSheetPage", label: "Submitted Grades", icon: <MdPerson /> },
-      { key: "TeacherPupilsPageAdmin", label: "TeacherPupilsGrade", icon: <MdPerson /> },
-      { key: "SubGradeMatrixPage", label: "Sub Grade Sheet", icon: <MdPerson /> },
-      // { key: "ClassFullTermMatrixPage", label: "Term Grade Sheet", icon: <MdPerson /> },
-      { key: "ReportCardTermly", label: "ReportCard Termly", icon: <MdPerson /> },
-      { key: "GeneralReportCard", label: "ReportCard Yearly", icon: <MdPerson /> },
-      { key: "TermResult", label: "TermResult GradeSheet", icon: <MdPerson /> },
-      { key: "YearlyResult", label: "Yearly GradeSheet", icon: <MdPerson /> },
-      { key: "YearlyGeneralReportCard", label: "YearlyGeneralReportCard", icon: <MdPerson /> },
-
-    ],
-  },
-  {
-    key: "NationalResults",
-    label: "National Results",
-    icon: <MdBarChart />,
-    children: [
-      { key: "beceResult", label: "Bece Result Entering", icon: <MdPerson /> },
-      { key: "beceReport", label: "Bece Result Report", icon: <MdPerson /> },
-      { key: "WASCEForm", label: "Wasce Entering", icon: <MdPerson /> },
+  //   ],
+  // },
+  // {
+  //   key: "Staff",
+  //   label: "staff",
+  //   icon: <MdBarChart />,
+  //   children: [
+  //     { key: "TeacherRegistration", label: "Teacher Regis", icon: <MdPerson /> },
+  //     { key: "subjects", label: "Subjects", icon: <MdPerson /> },
+  //     { key: "TeacherAssignment", label: "Teacher Assignment", icon: <MdPerson /> },
+  //     { key: "TeacherAssignmentReport", label: "Teacher Assignment Report ", icon: <MdPerson /> },
+  //     { key: "TeacherClassReport", label: " TeacherClassReport", icon: <MdPerson /> },
+  //     { key: "PastQuestions", label: "Upload Past Questions ", icon: <MdPerson /> },
+  //     { key: "SchoolLibraryUpload", label: "SchoolLibrary Upload ", icon: <MdPerson /> },
 
 
-    ],
-  },
+
+  //   ],
+  // },
+  // {
+  //   key: "results",
+  //   label: "Pupils Results",
+  //   icon: <MdBarChart />,
+  //   children: [
+  //     { key: "GradeSheetPage", label: "Submitted Grades", icon: <MdPerson /> },
+  //     { key: "TeacherPupilsPageAdmin", label: "TeacherPupilsGrade", icon: <MdPerson /> },
+  //     { key: "SubGradeMatrixPage", label: "Sub Grade Sheet", icon: <MdPerson /> },
+  //     // { key: "ClassFullTermMatrixPage", label: "Term Grade Sheet", icon: <MdPerson /> },
+  //     { key: "ReportCardTermly", label: "ReportCard Termly", icon: <MdPerson /> },
+  //     { key: "GeneralReportCard", label: "ReportCard Yearly", icon: <MdPerson /> },
+  //     { key: "TermResult", label: "TermResult GradeSheet", icon: <MdPerson /> },
+  //     { key: "YearlyResult", label: "Yearly GradeSheet", icon: <MdPerson /> },
+  //     { key: "YearlyGeneralReportCard", label: "YearlyGeneralReportCard", icon: <MdPerson /> },
+
+  //   ],
+  // },
+  // {
+  //   key: "NationalResults",
+  //   label: "National Results",
+  //   icon: <MdBarChart />,
+  //   children: [
+  //     { key: "beceResult", label: "Bece Result Entering", icon: <MdPerson /> },
+  //     { key: "beceReport", label: "Bece Result Report", icon: <MdPerson /> },
+  //     { key: "WASCEForm", label: "Wasce Entering", icon: <MdPerson /> },
+
+
+  //   ],
+  // },
   // {
   //   key: "editPhotos",
   //   label: "Edit id card photos",
@@ -181,30 +181,30 @@ const NAV_ITEMS = [
   //     { key: "PhotoEnhancerPage", label: "Photo Enhancer", icon: <MdPerson /> },
   //   ],
   // },
-  {
-    key: "qrcode-Pupil",
-    label: "Qr code Attendance-Pupil",
-    icon: <MdBarChart />,
-    children: [
-      // { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
-        //  { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
-      { key: "PupilAttendanceScanner", label: "Attendance Scanner", icon: <MdPerson /> },
-      { key: "ManualAttendance", label: "Attendance MAnuel", icon: <MdPerson /> },
-      { key: "PupilAttendanceLogs", label: "Pupil Attendance Logs", icon: <MdPerson /> },
-    ],
-  },
-  {
-    key: "qrcode-Staff",
-    label: "Qr code Attendance-Staff",
-    icon: <MdBarChart />,
-    children: [
-      // { key: "TeacherIDCards", label: "Teacher IDCards", icon: <MdPerson /> },
-      // { key: "StaffIDCardBackClimax", label: "Teacher IDCards Back", icon: <MdPerson /> },
-      { key: "StaffAttendanceScanner", label: "Staff Attendance Scanner", icon: <MdPerson /> },
-      { key: "StaffPayroll", label: "Staff Payroll ", icon: <MdPerson /> },
-      { key: "StaffAttendanceRecords", label: "Staff Attendance Records", icon: <MdPerson /> },
-    ],
-  },
+  // {
+  //   key: "qrcode-Pupil",
+  //   label: "Qr code Attendance-Pupil",
+  //   icon: <MdBarChart />,
+  //   children: [
+  //     // { key: "PupilIDCardScan", label: "Pupil Card Scan", icon: <MdPerson /> },
+  //       //  { key: "PupilIDCardBack", label: "Pupil Card Back", icon: <MdPerson /> },
+  //     { key: "PupilAttendanceScanner", label: "Attendance Scanner", icon: <MdPerson /> },
+  //     { key: "ManualAttendance", label: "Attendance MAnuel", icon: <MdPerson /> },
+  //     { key: "PupilAttendanceLogs", label: "Pupil Attendance Logs", icon: <MdPerson /> },
+  //   ],
+  // },
+  // {
+  //   key: "qrcode-Staff",
+  //   label: "Qr code Attendance-Staff",
+  //   icon: <MdBarChart />,
+  //   children: [
+  //     // { key: "TeacherIDCards", label: "Teacher IDCards", icon: <MdPerson /> },
+  //     // { key: "StaffIDCardBackClimax", label: "Teacher IDCards Back", icon: <MdPerson /> },
+  //     { key: "StaffAttendanceScanner", label: "Staff Attendance Scanner", icon: <MdPerson /> },
+  //     { key: "StaffPayroll", label: "Staff Payroll ", icon: <MdPerson /> },
+  //     { key: "StaffAttendanceRecords", label: "Staff Attendance Records", icon: <MdPerson /> },
+  //   ],
+  // },
 
   // {
   //   key: "staffAttendance",
