@@ -35,7 +35,7 @@ const ACADEMIC_YEARS = [
 ];
 
 // Prefix regex rule for Nursery & Prep
-const NURSERY_PREP_REGEX = /^(Nursery|Prep)/i;
+const NURSERY_PREP_REGEX = /^(Nursery|class)/i;
 
 const FeesCostPageJuniorGIA = () => {
     const location = useLocation();
@@ -277,7 +277,7 @@ const FeesCostPageJuniorGIA = () => {
                             value={searchClass}
                             onChange={handleClassInputChange}
                             className="w-full p-2.5 border rounded shadow-sm focus:ring-2 focus:ring-indigo-300 outline-none text-sm"
-                            placeholder="Type Nursery 1, Prep 2..."
+                            placeholder="Type Nursery 1, Class 2..."
                             required
                         />
                         {classes.length > 0 && (
@@ -479,7 +479,7 @@ const FeesCostPageJuniorGIA = () => {
                         </div>
                     ))}
                     {feesList.length === 0 && (
-                        <p className="text-center text-sm text-gray-500 bg-white p-6 rounded-xl border border-dashed">No Nursery or Prep configurations found.</p>
+                        <p className="text-center text-sm text-gray-500 bg-white p-6 rounded-xl border border-dashed">No Nursery or Class configurations found.</p>
                     )}
                 </div>
 
@@ -518,7 +518,7 @@ const FeesCostPageJuniorGIA = () => {
                             ))}
                             {feesList.length === 0 && (
                                 <tr>
-                                    <td colSpan="6" className="p-6 text-center text-sm text-gray-500 italic">No Nursery or Prep configurations found.</td>
+                                    <td colSpan="6" className="p-6 text-center text-sm text-gray-500 italic">No Nursery or Class configurations found.</td>
                                 </tr>
                             )}
                         </tbody>

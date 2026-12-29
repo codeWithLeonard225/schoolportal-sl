@@ -76,14 +76,14 @@ const NAV_ITEMS = [
     label: "Registeration",
     icon: <MdEdit />,
     children: [
-      { key: "Form", label: " Pupils", icon: <MdPerson /> },
-      { key: "class", label: "Class", icon: <MdPerson /> },
+      // { key: "Form", label: " Pupils", icon: <MdPerson /> },
+      // { key: "class", label: "Class", icon: <MdPerson /> },
       { key: "classList", label: "Class List", icon: <MdPerson /> },
       // { key: "AdminForm", label: " AdminForm", icon: <MdPerson /> },
       // { key: "SchoolRegistration", label: " SchoolRegistration", icon: <MdPerson /> },
-      { key: "ClassPromotion", label: " ClassPromotion", icon: <MdPerson /> },
-       { key: "BulkReg", label: " BulkReg", icon: <MdPerson /> },
-       { key: "ClassDelete", label: " ClassDelete", icon: <MdPerson /> },
+      // { key: "ClassPromotion", label: " ClassPromotion", icon: <MdPerson /> },
+      //  { key: "BulkReg", label: " BulkReg", icon: <MdPerson /> },
+      //  { key: "ClassDelete", label: " ClassDelete", icon: <MdPerson /> },
 
 
     ],
@@ -93,9 +93,9 @@ const NAV_ITEMS = [
     label: "Fees",
     icon: <MdEdit />,
     children: [
-      { key: "FeeReceiptGiaJunior", label: " PupilsFees", icon: <MdPerson /> },
+      { key: "FeeReceiptGiaJunior", label: " Fees Payment", icon: <MdPerson /> },
       { key: "FeesCostPageJuniorGIA", label: " feesUpdate", icon: <MdPerson /> },
-      { key: "OtherChargersGIAJunior", label: " Other Chargers Receipt", icon: <MdPerson /> },
+      { key: "OtherChargersGIAJunior", label: " Other Chargers Payment", icon: <MdPerson /> },
       // { key: "AuditLogGiaJunior", label: " Audit", icon: <MdPerson /> },
 
     ],

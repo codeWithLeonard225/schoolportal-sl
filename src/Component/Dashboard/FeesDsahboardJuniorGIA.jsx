@@ -25,15 +25,15 @@ const TARGET_CLASSES = [
   "Nursery 1",
   "Nursery 2",
   "Nursery 3",
-  "Prep 1",
-  "Prep 2",
-  "Prep 3",
-  "Prep 4",
-  "Prep 5",
-  "Prep 6",
+  "class 1",
+  "class 2",
+  "class 3",
+  "class 4",
+  "class 5",
+  "class 6",
 ];
 
-// 🧹 Extract Master Class (e.g., "Prep 1 A" -> "Prep 1")
+// 🧹 Extract Master Class (e.g., "class 1 A" -> "class 1")
 const normalizeClass = (rawClass) => {
   if (!rawClass) return null;
   const str = String(rawClass).trim();

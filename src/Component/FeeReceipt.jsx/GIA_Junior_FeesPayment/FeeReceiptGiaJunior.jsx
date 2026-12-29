@@ -29,7 +29,7 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const FEE_TYPES = ["Term 1", "Term 2", "Term 3"];
 const ADMIN_PASSWORD = "1234"; // Define your admin password
 
-const prepNurseryRegex = /^(Prep|Nursery|Nur|Pre)/i;
+const prepNurseryRegex = /^(class|Nursery|Nur|cla)/i;
 
 // Flexible class matching:
 // "Nursery 1" ↔ "Nursery"
@@ -891,7 +891,7 @@ const FeeReceiptGiaJunior = () => {
                     {/* --- AMOUNT INPUT WITH SUGGESTED FEE & TOTAL PAID DISPLAY --- */}
                     <div className="md:col-span-2">
                         <div className="flex justify-between items-end mb-2">
-                            <label className="block font-medium text-sm">Amount Paid (GHS)</label>
+                            <label className="block font-medium text-sm">Amount Paid (NLE)</label>
 
                             {/* Display Suggested Fee (if available and not editing) */}
                             {receiptData.suggestedAmount && !editingReceiptId && (

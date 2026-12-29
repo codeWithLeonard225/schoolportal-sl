@@ -90,9 +90,9 @@ const NAV_ITEMS = [
     label: "Fees",
     icon: <MdEdit />,
     children: [
-      { key: "FeeReceiptGiaSenior", label: " PupilsFees", icon: <MdPerson /> },
+      { key: "FeeReceiptGiaSenior", label: " Fees Payment", icon: <MdPerson /> },
       { key: "FeesCostPageSeniorGIA", label: " feesUpdate", icon: <MdPerson /> },
-      { key: "OtherChargersGIASenior", label: " Other Chargers Receipt", icon: <MdPerson /> },
+      { key: "OtherChargersGIASenior", label: " Other Chargers Payment", icon: <MdPerson /> },
 
     ],
   },

@@ -888,7 +888,7 @@ const FeeReceiptGiaSenior = () => {
                     {/* --- AMOUNT INPUT WITH SUGGESTED FEE & TOTAL PAID DISPLAY --- */}
                     <div className="md:col-span-2">
                         <div className="flex justify-between items-end mb-2">
-                            <label className="block font-medium text-sm">Amount Paid (GHS)</label>
+                            <label className="block font-medium text-sm">Amount Paid (Nle)</label>
 
                             {/* Display Suggested Fee (if available and not editing) */}
                             {receiptData.suggestedAmount && !editingReceiptId && (
