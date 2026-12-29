@@ -1,126 +1,104 @@
-// Component/Admin/Phnbc.jsx
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../Security/AuthContext";
 
-const RegDashboard = () => {
-  const navigate = useNavigate();
-  const { setUser } = useAuth();
-  const [countdown, setCountdown] = useState(5);
+import React from "react";
 
-  useEffect(() => {
-    // Clear login session
-    localStorage.removeItem("schoolUser");
-    sessionStorage.clear();
-    setUser(null);
+export default function Phnbc() {
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-950 via-slate-900 to-gray-800 px-5 py-10">
 
-    // Countdown
-    const countdownInterval = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(countdownInterval);
-          return 0;
-        }
+            <style>{`
+                @keyframes floatText {
+                    0%, 100% {
+                        transform: translateY(0);
+                    }
+                    50% {
+                        transform: translateY(-12px);
+                    }
+                }
 
-        return prev - 1;
-      });
-    }, 1000);
+                @keyframes glowText {
+                    0%, 100% {
+                        text-shadow: 0 0 10px rgba(59,130,246,.2);
+                    }
+                    50% {
+                        text-shadow: 0 0 30px rgba(59,130,246,.8);
+                    }
+                }
 
-    // Redirect to login page after 5 seconds
-    const redirectTimer = setTimeout(() => {
-      navigate("/", { replace: true });
-    }, 10000);
+                @keyframes fadeIn {
+                    from {
+                        opacity: 0;
+                        transform: scale(.9);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: scale(1);
+                    }
+                }
 
-    return () => {
-      clearInterval(countdownInterval);
-      clearTimeout(redirectTimer);
-    };
-  }, [navigate, setUser]);
+                .animated-title {
+                    animation: floatText 3s ease-in-out infinite,
+                               glowText 2.5s ease-in-out infinite;
+                }
 
-  // Manual redirect
-  const goToLogin = () => {
-    localStorage.removeItem("schoolUser");
-    sessionStorage.clear();
-    setUser(null);
-    navigate("/", { replace: true });
-  };
+                .animated-container {
+                    animation: fadeIn 1s ease-out;
+                }
+            `}</style>
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-8">
-      <div className="bg-white shadow-xl rounded-2xl p-8 max-w-md w-full text-center">
+            <div className="animated-container w-full max-w-3xl text-center bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8 md:p-14 shadow-2xl">
 
-        {/* Warning Icon */}
-        <div className="flex justify-center mb-5">
-          <div className="w-20 h-20 flex items-center justify-center rounded-full bg-amber-100">
-            <span className="text-4xl">⚠️</span>
-          </div>
+                <div className="text-6xl mb-8">
+                    ⚠️
+                </div>
+
+                <h1 className="animated-title text-3xl sm:text-4xl md:text-6xl font-black text-blue-400 leading-tight">
+                    YOUR DASHBOARD HAS NOT BEEN CREATED
+                </h1>
+
+                <div className="w-24 h-1 bg-blue-500 mx-auto rounded-full my-8"></div>
+
+                <p className="text-gray-200 text-base md:text-xl leading-relaxed">
+                    Your school dashboard is currently unavailable
+                    because it has not yet been created or activated.
+                </p>
+
+                <p className="text-gray-400 mt-4 text-sm md:text-base">
+                    Please contact the system administrator
+                    for assistance and dashboard activation.
+                </p>
+
+                <div className="mt-10 bg-white/10 border border-white/10 rounded-2xl p-6">
+
+                    <h2 className="text-white font-bold text-lg mb-4">
+                        CONTACT ADMINISTRATOR
+                    </h2>
+
+                    <p className="text-gray-300 text-sm mb-2">
+                        For assistance, please contact:
+                    </p>
+
+                    <p className="text-blue-400 font-semibold text-lg">
+                        System Administrator
+                    </p>
+
+                      <p className="text-gray-400 text-sm mt-1">
+                        Name: Leonard Sankoh Kargbo
+                    </p>
+
+                    <p className="text-gray-400 text-sm mt-3">
+                        Phone: [+23278355416]
+                    </p>
+
+                  
+
+                </div>
+
+                <p className="text-gray-500 text-xs mt-8">
+                    © {new Date().getFullYear()} School Management System.
+                    All Rights Reserved.
+                </p>
+
+            </div>
         </div>
-
-        {/* Title */}
-        <h1 className="text-2xl font-bold text-gray-800 mb-3">
-          Dashboard Not Created
-        </h1>
-
-        {/* Message */}
-        <p className="text-gray-600 leading-relaxed mb-6">
-          Your dashboard has not been created yet.
-          Please contact the developer for assistance.
-        </p>
-
-        {/* Developer Details */}
-        <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 mb-6">
-          <p className="text-sm text-gray-500 mb-2">
-            Contact Developer
-          </p>
-
-          <h2 className="font-bold text-gray-800 text-lg mb-2">
-            Leonard Sankoh Kargbo
-          </h2>
-
-          <a
-            href="tel:+23278355416"
-            className="text-blue-600 font-semibold hover:underline"
-          >
-            +232 78 355 416
-          </a>
-        </div>
-
-        {/* Countdown */}
-        <div className="mb-5">
-          <p className="text-sm text-gray-500">
-            Returning to login page in
-          </p>
-
-          <div className="text-4xl font-bold text-blue-600 my-2">
-            {countdown}
-          </div>
-
-          <p className="text-xs text-gray-400">
-            Please wait...
-          </p>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="w-full bg-gray-200 rounded-full h-2 mb-6 overflow-hidden">
-          <div
-            className="bg-blue-600 h-2 rounded-full transition-all duration-1000"
-            style={{
-              width: `${((5 - countdown) / 5) * 100}%`,
-            }}
-          />
-        </div>
-
-        {/* Return Button */}
-        <button
-          onClick={goToLogin}
-          className="w-full bg-gray-900 text-white py-3 rounded-lg font-semibold hover:bg-gray-700 transition duration-200"
-        >
-          Go Back to Login
-        </button>
-
-      </div>
-    </div>
-  );
-};
-
-export default RegDashboard;
+    );
+}

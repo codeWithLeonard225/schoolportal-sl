@@ -33,12 +33,17 @@ const TARGET_CLASSES = [
 // 🔍 JSS & SSS Regex Identifier
 const JSS_SSS_REGEX = /^(JSS|SSS)/i;
 
+// 🔢 Safe numeric coercion
+const toNum = (val) => {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : 0;
+};
+
 // 🧹 Extract Master Class (e.g., "Prep 1 A" -> "Prep 1", "JSS 2 Commerce" -> "JSS 2")
 const normalizeClass = (rawClass) => {
   if (!rawClass) return null;
   const str = String(rawClass).trim();
 
-  // Primary Check using Master List
   for (const masterClass of TARGET_CLASSES) {
     const regex = new RegExp(`^${masterClass}\\b`, "i");
     if (regex.test(str)) {
@@ -46,7 +51,6 @@ const normalizeClass = (rawClass) => {
     }
   }
 
-  // Fallback Check for dynamic JSS / SSS matching (e.g., JSS1, SSS3A without spaces)
   if (JSS_SSS_REGEX.test(str)) {
     const match = str.match(/^(JSS|SSS)\s*([1-3])/i);
     if (match) {
@@ -62,17 +66,20 @@ const calculateOutstanding = (receipts, currentAcademicYear, feeCosts) => {
   const studentMap = {};
 
   receipts.forEach((r) => {
-    if (!studentMap[r.studentID]) {
-      studentMap[r.studentID] = {
-        studentID: r.studentID,
-        studentName: r.studentName,
+    const key = r.studentID || r.studentName;
+    if (!key) return;
+
+    if (!studentMap[key]) {
+      studentMap[key] = {
+        studentID: r.studentID || key,
+        studentName: r.studentName || "Unknown",
         subClass: r.class,
         masterClass: normalizeClass(r.class),
         academicYear: r.academicYear,
         totalPaid: 0,
       };
     }
-    studentMap[r.studentID].totalPaid += r.amount || 0;
+    studentMap[key].totalPaid += toNum(r.amount);
   });
 
   return Object.values(studentMap)
@@ -83,11 +90,14 @@ const calculateOutstanding = (receipts, currentAcademicYear, feeCosts) => {
           f.academicYear === s.academicYear &&
           (f.className === s.subClass || normalizeClass(f.className) === s.masterClass)
       );
-      const totalFee = s.academicYear === currentAcademicYear && classFee ? classFee.totalAmount : 0;
+      const totalFee =
+        s.academicYear === currentAcademicYear && classFee ? toNum(classFee.totalAmount) : 0;
+      const totalPaid = toNum(s.totalPaid);
       return {
         ...s,
+        totalPaid,
         totalFee,
-        outstanding: totalFee - s.totalPaid,
+        outstanding: totalFee - totalPaid,
       };
     });
 };
@@ -189,25 +199,27 @@ export default function FeesDsahboardSeniorGIA() {
 
   // 1. Fetch Pupils
   useEffect(() => {
-    if (!schoolId) return;
+    if (!schoolId || schoolId === "N/A") return;
     const PUPILS_CACHE_KEY = `pupils_reg_${schoolId}`;
+    let cancelled = false;
+    let unsubscribe = () => {};
 
     const loadAndListenPupils = async () => {
       setLoadingPupils(true);
 
       try {
         const cachedData = await pupilStore.getItem(PUPILS_CACHE_KEY);
-        if (cachedData && cachedData.data) {
+        if (!cancelled && cachedData && Array.isArray(cachedData.data)) {
           const filteredCached = cachedData.data.filter((p) => normalizeClass(p.class) !== null);
-          const years = [...new Set(filteredCached.map((p) => p.academicYear))].sort().reverse();
+          const years = [...new Set(filteredCached.map((p) => p.academicYear).filter(Boolean))]
+            .sort()
+            .reverse();
           setAllYears(years);
 
-          if (!academicYear && years.length) {
+          if (years.length) {
             const defaultYear = years[0];
-            setAcademicYear(defaultYear);
-
-            const pupilsForDefaultYear = filteredCached.filter((p) => p.academicYear === defaultYear);
-            setAllPupils(pupilsForDefaultYear);
+            setAcademicYear((prev) => prev || defaultYear);
+            setAllPupils(filteredCached.filter((p) => p.academicYear === defaultYear));
           }
           setLoadingPupils(false);
         }
@@ -215,36 +227,45 @@ export default function FeesDsahboardSeniorGIA() {
         console.error("Cache fetch error:", e);
       }
 
+      if (cancelled) return;
+
       const q = query(collection(pupilLoginFetch, "PupilsReg"), where("schoolId", "==", schoolId));
-      const unsub = onSnapshot(
+      unsubscribe = onSnapshot(
         q,
         (snapshot) => {
+          if (cancelled) return;
           const pupils = snapshot.docs
             .map((doc) => ({ id: doc.id, ...doc.data() }))
             .filter((p) => normalizeClass(p.class) !== null);
 
-          const years = [...new Set(pupils.map((p) => p.academicYear))].sort().reverse();
-          if (!academicYear && years.length) setAcademicYear(years[0]);
-
+          const years = [...new Set(pupils.map((p) => p.academicYear).filter(Boolean))]
+            .sort()
+            .reverse();
+          setAcademicYear((prev) => prev || years[0] || "");
           setAllYears(years);
           pupilStore.setItem(PUPILS_CACHE_KEY, { timestamp: Date.now(), data: pupils });
           setLoadingPupils(false);
         },
         (error) => {
+          if (cancelled) return;
           console.error("Firestore error:", error);
           toast.error("Failed to stream pupil data.");
           setLoadingPupils(false);
         }
       );
-      return () => unsub();
     };
 
     loadAndListenPupils();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [schoolId]);
 
   // 2. Refresh active academic year pupils
   useEffect(() => {
-    if (!academicYear || !schoolId) return;
+    if (!academicYear || !schoolId || schoolId === "N/A") return;
 
     const pupilsRef = collection(pupilLoginFetch, "PupilsReg");
     const q = query(
@@ -260,55 +281,73 @@ export default function FeesDsahboardSeniorGIA() {
 
       setAllPupils(pupils);
     });
+
     return () => unsubscribe();
   }, [academicYear, schoolId]);
 
   // 3. Fetch FeesCost
   useEffect(() => {
-    if (!schoolId) return;
+    if (!schoolId || schoolId === "N/A") return;
     const FEES_CACHE_KEY = `fees_cost_${schoolId}`;
+    let cancelled = false;
+    let unsubscribe = () => {};
 
     const loadAndListenFees = async () => {
       setLoadingFeesCost(true);
       try {
         const cachedData = await feesCostStore.getItem(FEES_CACHE_KEY);
-        if (cachedData && cachedData.data) setFeesCost(cachedData.data);
+        if (!cancelled && cachedData && Array.isArray(cachedData.data)) {
+          setFeesCost(cachedData.data);
+        }
       } catch (e) {
         console.error("Cache fetch error:", e);
       }
 
+      if (cancelled) return;
+
       const q = query(collection(db, "FeesCost"), where("schoolId", "==", schoolId));
-      const unsubscribe = onSnapshot(
+      unsubscribe = onSnapshot(
         q,
         (snapshot) => {
+          if (cancelled) return;
           const feeList = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
           setFeesCost(feeList);
           feesCostStore.setItem(FEES_CACHE_KEY, { timestamp: Date.now(), data: feeList });
           setLoadingFeesCost(false);
         },
-        () => setLoadingFeesCost(false)
+        () => {
+          if (!cancelled) setLoadingFeesCost(false);
+        }
       );
-      return () => unsubscribe();
     };
 
     loadAndListenFees();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [schoolId]);
 
   // 4. Fetch Receipts
   useEffect(() => {
-    if (!academicYear || feesCost.length === 0 || !schoolId) return;
+    if (!academicYear || feesCost.length === 0 || !schoolId || schoolId === "N/A") return;
     const RECEIPTS_CACHE_KEY = `receipts_${schoolId}_${academicYear}`;
+    let cancelled = false;
+    let unsubscribe = () => {};
 
     const loadAndListenReceipts = async () => {
       setLoadingReceipts(true);
       try {
         const cachedData = await receiptStore.getItem(RECEIPTS_CACHE_KEY);
-        if (cachedData && cachedData.data) {
+        if (!cancelled && cachedData && Array.isArray(cachedData.data)) {
           setFeesOutstanding(calculateOutstanding(cachedData.data, academicYear, feesCost));
         }
       } catch (e) {
         console.error("Cache error:", e);
       }
+
+      if (cancelled) return;
 
       const q = query(
         collection(db, "Receipts"),
@@ -316,21 +355,27 @@ export default function FeesDsahboardSeniorGIA() {
         where("schoolId", "==", schoolId)
       );
 
-      const unsubscribe = onSnapshot(
+      unsubscribe = onSnapshot(
         q,
         (snapshot) => {
+          if (cancelled) return;
           const receipts = snapshot.docs.map((doc) => doc.data());
           setFeesOutstanding(calculateOutstanding(receipts, academicYear, feesCost));
           receiptStore.setItem(RECEIPTS_CACHE_KEY, { timestamp: Date.now(), data: receipts });
           setLoadingReceipts(false);
         },
-        () => setLoadingReceipts(false)
+        () => {
+          if (!cancelled) setLoadingReceipts(false);
+        }
       );
-
-      return () => unsubscribe();
     };
 
     loadAndListenReceipts();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [academicYear, feesCost, schoolId]);
 
   // Dynamic Chart Data based on Toggle
@@ -340,7 +385,7 @@ export default function FeesDsahboardSeniorGIA() {
       : calculateSubClassChartData(allPupils);
   }, [allPupils, chartView]);
 
-  // Merge Pupil Data for Right List
+  // Merge Pupil Data for Right List (keep numeric values; format only on render)
   const mergedPupilsWithFees = useMemo(() => {
     if (allPupils.length === 0) return [];
 
@@ -353,24 +398,25 @@ export default function FeesDsahboardSeniorGIA() {
           f.academicYear === pupil.academicYear &&
           (f.className === subClass || normalizeClass(f.className) === masterClass)
       );
-      const totalFee = classFee ? classFee.totalAmount : 0;
+      const totalFee = classFee ? toNum(classFee.totalAmount) : 0;
 
+      const fullName = `${pupil.firstName ?? ""} ${pupil.lastName ?? ""}`.trim().toLowerCase();
       const receiptData = feesOutstanding.find(
         (r) =>
-          r.studentID === pupil.studentID ||
-          r.studentName?.toLowerCase() === `${pupil.firstName} ${pupil.lastName}`.toLowerCase()
+          (pupil.studentID && r.studentID === pupil.studentID) ||
+          (fullName && r.studentName && r.studentName.trim().toLowerCase() === fullName)
       );
 
-      const totalPaid = receiptData ? receiptData.totalPaid : 0;
+      const totalPaid = receiptData ? toNum(receiptData.totalPaid) : 0;
       const outstanding = totalFee - totalPaid;
 
       return {
         ...pupil,
         subClass,
         masterClass,
-        totalFee: totalFee.toFixed(2),
-        totalPaid: totalPaid.toFixed(2),
-        outstanding: outstanding.toFixed(2),
+        totalFee,
+        totalPaid,
+        outstanding,
       };
     });
   }, [allPupils, feesCost, feesOutstanding]);
@@ -395,15 +441,15 @@ export default function FeesDsahboardSeniorGIA() {
   }, [mergedPupilsWithFees]);
 
   // Outstanding Table Calculations
-  const filteredOutstanding = feesOutstanding.filter((s) => s.outstanding > 0);
+  const filteredOutstanding = feesOutstanding.filter((s) => toNum(s.outstanding) > 0);
   const totalOutstandingPages = Math.ceil(filteredOutstanding.length / outstandingLimit) || 1;
   const displayedOutstanding = filteredOutstanding
     .slice((outstandingPage - 1) * outstandingLimit, outstandingPage * outstandingLimit)
     .map((s) => ({
       ...s,
-      totalFee: Number(s.totalFee).toFixed(2),
-      totalPaid: Number(s.totalPaid).toFixed(2),
-      outstanding: Number(s.outstanding).toFixed(2),
+      totalFee: toNum(s.totalFee).toFixed(2),
+      totalPaid: toNum(s.totalPaid).toFixed(2),
+      outstanding: toNum(s.outstanding).toFixed(2),
     }));
 
   // Right Side List Filtering Logic
@@ -680,16 +726,16 @@ export default function FeesDsahboardSeniorGIA() {
                 displayedPupils.map((s) => (
                   <tr key={s.id || s.studentID} className="bg-white hover:bg-blue-50">
                     <td className="border p-2 font-medium">
-                      {s.studentName || `${s.firstName} ${s.lastName}`}
+                      {s.studentName || `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim()}
                     </td>
                     <td className="border p-2 font-bold text-blue-900">{s.subClass}</td>
-                    <td className="border p-2">{s.totalPaid}</td>
+                    <td className="border p-2">{toNum(s.totalPaid).toFixed(2)}</td>
                     <td
                       className={`border p-2 font-semibold ${
-                        s.outstanding > 0 ? "text-red-600" : "text-green-700"
+                        toNum(s.outstanding) > 0 ? "text-red-600" : "text-green-700"
                       }`}
                     >
-                      {s.outstanding}
+                      {toNum(s.outstanding).toFixed(2)}
                     </td>
                   </tr>
                 ))

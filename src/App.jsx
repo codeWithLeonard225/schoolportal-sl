@@ -1,6 +1,6 @@
+import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import AdminPanel from "./Component/Admin/AdminPanel";
-
 import LoginPage from "./Component/Admin/LoginPage";
 import Gov from "./Component/Admin/Gov";
 import FeesDashboard from "./Component/Dashboard/FeesDsahboard";
@@ -82,6 +82,7 @@ function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/registra"
             element={
