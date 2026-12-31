@@ -784,7 +784,7 @@ if (bgImg) {
                     </div>
                     <div>
                       <span style={{ fontWeight: "bold" }}>Expiry Date:</span>{" "}
-                      18/07/2027
+                      18/07/2031
                     </div>
                   </div>
                 </div>
