@@ -43,7 +43,6 @@ export const calculateAnnualMean = (
   term3 = 0,
   calcMode = "auto"
 ) => {
-  // Ensure we are working with rounded integers for each term
   const m1 = Math.round(Number(term1) || 0);
   const m2 = Math.round(Number(term2) || 0);
   const m3 = Math.round(Number(term3) || 0);
@@ -68,7 +67,6 @@ export const calculateAnnualMean = (
     scoreSum = m1 + m2 + m3;
   }
 
-  // Final round of the sum divided by divisor
   return Math.round(scoreSum / divisor);
 };
 
@@ -148,14 +146,16 @@ export const calculateSubjectAnnualRanks = (
 
 /**
  * Overall Metrics Calculation
- * Accurately mimics allStudentsStats, footers, percentages, and class ranks from AnnualBroadSheet.
+ * Uses subjectCountOverride (from ClassRegistration.numberOfSubjects) when valid,
+ * falling back to uniqueSubjects.length.
  */
 export const calculateOverallMetrics = (
   gradesArray,
   pupilIDs,
   uniqueSubjects,
   selectedPupilId,
-  calculationMode = "auto"
+  calculationMode = "auto",
+  subjectCountOverride = null
 ) => {
   const allStudentsStats = pupilIDs.map((id) => {
     let t1 = 0,
@@ -183,7 +183,11 @@ export const calculateOverallMetrics = (
     (s) => s.id === selectedPupilId
   ) || { t1: 0, t2: 0, t3: 0, annual: 0 };
 
-  const subjectCount = uniqueSubjects.length || 1;
+  const parsedOverride = Number(subjectCountOverride);
+  const subjectCount =
+    Number.isFinite(parsedOverride) && parsedOverride > 0
+      ? parsedOverride
+      : uniqueSubjects.length || 1;
 
   const getRank = (field) => {
     const sorted = [...allStudentsStats].sort((a, b) => b[field] - a[field]);

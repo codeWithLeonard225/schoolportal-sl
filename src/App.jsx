@@ -31,6 +31,7 @@ import GiaFinanceSeniorPannel from "./Component/Admin/GiaFinanceSeniorPannel";
 import ExamsPannel from "./Component/Admin/ExamsDashboard";
 import HODPannel from "./Component/Admin/HODPannel";
 import Gia from "./Component/Admin/Gia";
+import GiaCeo from "./Component/Admin/GiaCeo";
 import InternationalSchool from "./Component/Admin/InternationalSchool";
 import HaffizeenSecondary from "./Component/Admin/HaffizeenSecondary";
 import HaffizeenPrimary from "./Component/Admin/HaffizeenPrimary";
@@ -184,6 +185,14 @@ function App() {
             element={
               <ProtectedRoute role="admin">
                 <GiaFinanceSeniorPannel />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/GiaCeo"
+            element={
+              <ProtectedRoute role="admin">
+                <GiaCeo />
               </ProtectedRoute>
             }
           />

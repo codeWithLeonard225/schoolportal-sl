@@ -58,6 +58,7 @@ const LoginPage = () => {
             case "Exams": return "/ExamsPannel";
             case "HOD": return "/HODDashboard";
             case "Gia": return "/Gia";
+            case "GiaCeo": return "/GiaCeo";
             case "International": return "/InternationalReg";
             case "InternationalSchool": return "/InternationalSchool";
             case "HaffizeenSecondary": return "/HaffizeenSecondary";

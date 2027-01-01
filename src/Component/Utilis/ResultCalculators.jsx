@@ -3,12 +3,7 @@
 /**
  * Parses test scores and rounds term mean to nearest integer (matching AnnualBroadSheet).
  */
-export const getTermScores = (
-  gradesArray,
-  pupilId,
-  subj,
-  termPrefix
-) => {
+export const getTermScores = (gradesArray, pupilId, subj, termPrefix) => {
   const getScore = (test) => {
     const record = gradesArray.find(
       (g) =>
@@ -29,13 +24,12 @@ export const getTermScores = (
     t1: Math.round(t1),
     t2: Math.round(t2),
     rawMean,
-    mean: roundedMean, // Pre-rounded term mean
+    mean: roundedMean,
   };
 };
 
 /**
  * Calculates Annual Subject Mean matching AnnualBroadSheet's exact logic.
- * Expects m1, m2, m3 to be pre-rounded integers or handles rounding inline.
  */
 export const calculateAnnualMean = (
   term1 = 0,
@@ -83,10 +77,10 @@ export const calculateSubjectRanks = (
   uniqueSubjects.forEach((sub) => {
     ["Term 1", "Term 2", "Term 3"].forEach((term) => {
       const scores = pupilIDs
-        .map((id) => {
-          const score = getTermScores(gradesArray, id, sub, term).mean;
-          return { id, score };
-        })
+        .map((id) => ({
+          id,
+          score: getTermScores(gradesArray, id, sub, term).mean,
+        }))
         .sort((a, b) => b.score - a.score);
 
       const key = `${sub}_${term}`;
@@ -145,9 +139,9 @@ export const calculateSubjectAnnualRanks = (
 };
 
 /**
- * Overall Metrics Calculation
- * Uses subjectCountOverride (from ClassRegistration.numberOfSubjects) when valid,
- * falling back to uniqueSubjects.length.
+ * Overall Metrics Calculation.
+ * Always uses subjectCountOverride (from ClassRegistration.numberOfSubjects)
+ * when it is a valid positive number, ignoring submitted-grade row counts.
  */
 export const calculateOverallMetrics = (
   gradesArray,
@@ -228,5 +222,6 @@ export const calculateOverallMetrics = (
     termSummaries,
     annualSummary,
     allStudentsStats,
+    subjectCountUsed: subjectCount,
   };
 };
